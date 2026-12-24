@@ -1,0 +1,10 @@
+.build/
+.swiftpm/
+*.xcodeproj/
+build/
+*.ipa
+.DS_Store
+# Nessun video o dato di allenamento nel repository
+*.mov
+*.mp4
+*.csv

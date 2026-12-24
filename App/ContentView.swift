@@ -1,0 +1,98 @@
+import SwiftUI
+
+struct ContentView: View {
+    @StateObject private var controller = CaptureController()
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        ZStack {
+            CameraView(controller: controller, ringRadius: controller.live.ringRadius)
+                .ignoresSafeArea()
+            VStack {
+                readings
+                Spacer()
+                recordButton
+            }
+            .padding()
+        }
+        .statusBarHidden()
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            UIApplication.shared.isIdleTimerDisabled = phase == .active
+            switch phase {
+            case .active: controller.start()
+            case .background: controller.pause()
+            default: break
+            }
+        }
+        .sheet(item: $controller.summary) { SummaryView(summary: $0) }
+        .alert("Attenzione", isPresented: Binding(get: { controller.message != nil },
+                                                  set: { if !$0 { controller.message = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(controller.message ?? "")
+        }
+    }
+
+    private var readings: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let disc = controller.live.disc, let scale = controller.live.scale {
+                Text("\(disc.distanceMM / 1000, specifier: "%.3f") m").font(.largeTitle.bold())
+                Text("Scala \(scale, specifier: "%.3f") mm/px · dispersione ±\(disc.spreadMM, specifier: "%.0f") mm")
+            } else if controller.hasTarget {
+                Text("Nessuna misura").font(.title2.bold())
+                Text("Tocca di nuovo il disco.")
+            } else {
+                Text("Tocca il centro del disco").font(.title2.bold())
+            }
+            Text("\(controller.live.fps, specifier: "%.1f") fps").foregroundStyle(.secondary)
+        }
+        .monospacedDigit()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var recordButton: some View {
+        Button {
+            controller.isRecording ? controller.stopRecording() : controller.startRecording()
+        } label: {
+            Text(controller.isSaving ? "Salvataggio…" : controller.isRecording ? "Stop" : "Registra")
+                .font(.title2.bold())
+                .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(controller.isRecording ? .red : .blue)
+        .disabled(controller.isSaving || (!controller.isRecording && controller.live.disc == nil))
+    }
+}
+
+struct SummaryView: View {
+    let summary: SetSummary
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("LiDAR") {
+                    LabeledContent("Distanza del disco", value: summary.disc.map { String(format: "%.3f m", $0.distanceMM / 1000) } ?? "nessuna misura")
+                    LabeledContent("Scala", value: summary.scale.map { String(format: "%.3f mm/px", $0) } ?? "nessuna misura")
+                }
+                Section("Video") {
+                    LabeledContent("Formato", value: "\(summary.resolution), \(summary.nominalFPS) fps")
+                    LabeledContent("Fps effettivi", value: String(format: "%.1f", summary.effectiveFPS))
+                    LabeledContent("Fotogrammi salvati", value: "\(summary.written)")
+                    LabeledContent("Persi dalla fotocamera", value: "\(summary.missedByCamera)")
+                    LabeledContent("Persi nel salvataggio", value: "\(summary.skippedByWriter)")
+                    LabeledContent("Intervallo massimo", value: String(format: "%.1f ms", summary.longestGapMS))
+                }
+                Section {
+                    LabeledContent("Cartella", value: summary.folder)
+                } footer: {
+                    Text("In File › Sul mio iPhone › VBT.")
+                }
+            }
+            .navigationTitle("Serie salvata")
+            .toolbar { Button("Fine") { dismiss() } }
+        }
+    }
+}

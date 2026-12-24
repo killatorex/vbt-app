@@ -1,0 +1,227 @@
+import ARKit
+import VBTCore
+
+struct LiveReading {
+    var disc: DiscReading?
+    var scale: Double?
+    var fps = 0.0
+    var ringRadius: Double?
+}
+
+struct SetSummary: Identifiable {
+    let id = UUID()
+    let folder: String
+    let written: Int
+    let missedByCamera: Int
+    let skippedByWriter: Int
+    let effectiveFPS: Double
+    let longestGapMS: Double
+    let nominalFPS: Int
+    let resolution: String
+    let disc: DiscReading?
+    let scale: Double?
+}
+
+/// Riceve i fotogrammi da ARKit, misura il disco e registra la serie.
+final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
+    @Published private(set) var live = LiveReading()
+    @Published private(set) var isRecording = false
+    @Published private(set) var isSaving = false
+    @Published private(set) var hasTarget = false
+    @Published var summary: SetSummary?
+    @Published var message: String?
+
+    let session = ARSession()
+    private let queue = DispatchQueue(label: "vbt.capture", qos: .userInitiated)
+
+    // Stato usato solo da `queue`.
+    private var target: CGPoint?
+    private var viewSize = CGSize.zero
+    private var recorder: SetRecorder?
+    private var recordingClock = FrameClock(nominalFPS: 60)
+    private var liveClock = FrameClock(nominalFPS: 60)
+    private var latestDisc: DiscReading?
+    private var latestScale: Double?
+    /// Misura con il bilanciere fermo, presa alla pressione di Registra: poi il disco lascia il punto toccato.
+    private var startDisc: DiscReading?
+    private var startScale: Double?
+    private var nominalFPS = 60
+    private var resolution = CGSize.zero
+
+    override init() {
+        super.init()
+        session.delegate = self
+        session.delegateQueue = queue
+    }
+
+    func start() {
+        guard ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) else {
+            message = "Questo dispositivo non ha il LiDAR."
+            return
+        }
+        let configuration = ARWorldTrackingConfiguration()
+        configuration.frameSemantics = .sceneDepth
+        let format = configuration.videoFormat
+        queue.async {
+            self.nominalFPS = format.framesPerSecond
+            self.resolution = format.imageResolution
+            self.liveClock = FrameClock(nominalFPS: Double(format.framesPerSecond))
+        }
+        session.run(configuration)
+    }
+
+    func pause() {
+        stopRecording()
+        session.pause()
+    }
+
+    /// Il punto resta fisso nell'immagine: il telefono deve stare sul treppiede.
+    func selectDisc(at point: CGPoint, in size: CGSize) {
+        guard !isRecording, size.width > 0, size.height > 0, let frame = session.currentFrame else { return }
+        let toView = frame.displayTransform(for: .portrait, viewportSize: size)
+        let normalized = CGPoint(x: point.x / size.width, y: point.y / size.height).applying(toView.inverted())
+        hasTarget = true
+        queue.async {
+            self.target = normalized
+            self.viewSize = size
+        }
+    }
+
+    func startRecording() {
+        guard !isRecording, !isSaving else { return }
+        isRecording = true
+        queue.async {
+            do {
+                self.startDisc = self.latestDisc
+                self.startScale = self.latestScale
+                self.recorder = try SetRecorder(size: self.resolution)
+                self.recordingClock = FrameClock(nominalFPS: Double(self.nominalFPS))
+            } catch {
+                self.fail(error)
+            }
+        }
+    }
+
+    func stopRecording() {
+        queue.async {
+            guard let recorder = self.recorder else { return }
+            self.recorder = nil
+            let clock = self.recordingClock
+            let summary = SetSummary(
+                folder: recorder.folder.lastPathComponent,
+                written: recorder.written,
+                missedByCamera: clock.missedFrames,
+                skippedByWriter: recorder.skipped,
+                effectiveFPS: clock.frames > 0
+                    ? clock.effectiveFPS * Double(recorder.written) / Double(clock.frames) : 0,
+                longestGapMS: clock.longestGapMS,
+                nominalFPS: self.nominalFPS,
+                resolution: "\(Int(self.resolution.width)) × \(Int(self.resolution.height))",
+                disc: self.startDisc,
+                scale: self.startScale)
+            DispatchQueue.main.async {
+                self.isRecording = false
+                self.isSaving = true
+            }
+            recorder.finish { error in
+                DispatchQueue.main.async {
+                    self.isSaving = false
+                    if let error {
+                        self.message = "Registrazione non salvata: \(error.localizedDescription)"
+                    } else {
+                        self.summary = summary
+                    }
+                }
+            }
+        }
+    }
+
+    private func fail(_ error: Error) {
+        let failed = recorder
+        recorder = nil
+        failed?.finish { _ in }
+        DispatchQueue.main.async {
+            self.isRecording = false
+            self.message = "Registrazione interrotta: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: ARSessionDelegate, sempre su `queue`
+
+    func session(_ session: ARSession, didUpdate frame: ARFrame) {
+        liveClock.add(frame.timestamp)
+        let disc = measure(frame)
+        let fx = Double(frame.camera.intrinsics[0][0])
+        latestDisc = disc
+        latestScale = disc.map { millimetresPerPixel(distanceMM: $0.distanceMM, fx: fx) }
+
+        if let recorder {
+            recordingClock.add(frame.timestamp)
+            do {
+                try recorder.append(frame, disc: disc)
+            } catch {
+                fail(error)
+            }
+        }
+
+        // Schermo aggiornato circa 4 volte al secondo.
+        guard liveClock.frames >= max(2, nominalFPS / 4) else { return }
+        let reading = LiveReading(disc: disc, scale: latestScale, fps: liveClock.effectiveFPS,
+                                  ringRadius: disc.map { ringRadius($0, fx: fx) })
+        liveClock = FrameClock(nominalFPS: Double(nominalFPS))
+        liveClock.add(frame.timestamp)
+        DispatchQueue.main.async { self.live = reading }
+    }
+
+    func session(_ session: ARSession, didFailWithError error: Error) {
+        let denied = (error as? ARError)?.code == .cameraUnauthorized
+        stopRecording()
+        DispatchQueue.main.async {
+            self.message = denied
+                ? "Consenti l'accesso alla fotocamera in Impostazioni › App › VBT."
+                : "Fotocamera non disponibile: \(error.localizedDescription)"
+        }
+    }
+
+    func sessionWasInterrupted(_ session: ARSession) {
+        stopRecording()
+    }
+
+    private func ringRadius(_ disc: DiscReading, fx: Double) -> Double {
+        // Il sensore è orizzontale: larghezza e altezza si scambiano in verticale.
+        discRadiusOnScreen(distanceMM: disc.distanceMM, fx: fx,
+                           imageWidth: resolution.height, imageHeight: resolution.width,
+                           viewWidth: viewSize.width, viewHeight: viewSize.height)
+    }
+
+    private func measure(_ frame: ARFrame) -> DiscReading? {
+        guard let target, let depth = frame.sceneDepth, let grid = DepthGrid(depth) else { return nil }
+        let fx = Double(frame.camera.intrinsics[0][0]) * Double(grid.width) / frame.camera.imageResolution.width
+        return readDisc(in: grid, atX: target.x * Double(grid.width), y: target.y * Double(grid.height), depthFx: fx)
+    }
+}
+
+private extension DepthGrid {
+    init?(_ depth: ARDepthData) {
+        guard let metres: [Float] = copyPixels(depth.depthMap) else { return nil }
+        let confidence: [UInt8]? = depth.confidenceMap.flatMap { copyPixels($0) }
+        self.init(width: CVPixelBufferGetWidth(depth.depthMap), height: CVPixelBufferGetHeight(depth.depthMap),
+                  metres: metres, confidence: confidence?.count == metres.count ? confidence : nil)
+    }
+}
+
+/// Copia un buffer a un canale, senza i byte di riempimento a fine riga.
+private func copyPixels<T>(_ buffer: CVPixelBuffer) -> [T]? {
+    CVPixelBufferLockBaseAddress(buffer, .readOnly)
+    defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+    guard let base = CVPixelBufferGetBaseAddress(buffer) else { return nil }
+    let width = CVPixelBufferGetWidth(buffer)
+    let stride = CVPixelBufferGetBytesPerRow(buffer)
+    var pixels: [T] = []
+    pixels.reserveCapacity(width * CVPixelBufferGetHeight(buffer))
+    for row in 0..<CVPixelBufferGetHeight(buffer) {
+        let line = (base + row * stride).assumingMemoryBound(to: T.self)
+        pixels.append(contentsOf: UnsafeBufferPointer(start: line, count: width))
+    }
+    return pixels
+}

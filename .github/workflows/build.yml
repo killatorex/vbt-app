@@ -1,0 +1,51 @@
+name: Compila app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+        working-directory: Core
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Compila senza firma (la firma la aggiunge SideStore)
+        run: |
+          set -o pipefail
+          xcodebuild build -project VBT.xcodeproj -scheme VBT -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/dd \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO \
+            | grep -E "error:|warning:|BUILD"
+      - name: Crea IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/dd/Build/Products/Release-iphoneos/VBT.app build/ipa/Payload/
+          cd build/ipa && zip -qry VBT.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VBT
+          path: build/ipa/VBT.ipa
+          if-no-files-found: error
+  release:
+    needs: [test, build]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VBT
+      - run: gh release create "build-${{ github.run_number }}" VBT.ipa --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Build ${{ github.run_number }}" --notes "IPA senza firma, da installare con SideStore."
+        env:
+          GH_TOKEN: ${{ github.token }}
