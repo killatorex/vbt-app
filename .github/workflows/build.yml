@@ -2,6 +2,8 @@ name: Compila app
 on:
   push:
     branches: [main]
+    # I soli documenti non richiedono una nuova app.
+    paths-ignore: ['**.md', '.claude/**']
   workflow_dispatch:
 permissions:
   contents: read

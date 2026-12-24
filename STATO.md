@@ -1,0 +1,45 @@
+# Stato del progetto
+
+Aggiornato: 24/12/2026. Massimo 60 righe: riscrivi, non accumulare.
+
+## Obiettivo
+App unica per iPhone 16 Pro. A fine serie mostra velocità media (MCV) per ripetizione, ROM e perdita di velocità. Il LiDAR dà la scala.
+
+## Dove siamo
+Fase 1 di 3: app minima **compilata, mai provata su iPhone**.
+
+| Parte | Stato |
+|---|---|
+| Distanza del disco dal LiDAR | Fatta. Provata su 20 fotogrammi reali: scala 3,544–3,556 mm/px, attesa 3,549 |
+| Registrazione con tempi reali | Fatta, da provare su iPhone |
+| Compilazione su GitHub | Riuscita il 24/12 (`build-2`) |
+| Installazione sull'iPhone | Da fare |
+| Calcolo delle velocità | Non iniziato |
+
+## Prossimo passo
+L'utente installa `VBT.ipa` con iloader e prova l'app a casa. Verifiche:
+1. L'app si apre e mostra l'immagine della fotocamera.
+2. Tocco sul disco, o su un oggetto a distanza nota: la distanza corrisponde al metro.
+3. Il cerchio giallo coincide con il bordo di un disco da 450 mm.
+4. Registrazione di 30 s: annotare fps effettivi e fotogrammi persi dal riepilogo.
+
+File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
+
+## In attesa dell'utente
+- Apple ID secondario, iTunes e iloader su PC Windows. iPhone con iOS 27.
+- Esito della prova.
+
+## Dopo la prova
+- **Fase 2:** tracciamento del disco robusto, poi MCV, ROM e perdita di velocità. Prima in confronto con gli script Python di riferimento.
+- **Fase 3:** carico e RPE, storico, massimale stimato. Profondità dello squat esclusa: non ancora affidabile.
+- Da decidere: una sola definizione di inizio concentrica per le tre alzate.
+
+## Trappole note
+- **Tempi:** `rgb.mp4` di Stray Scanner non contiene i tempi reali. Usa `odometry.csv`; il video parte un fotogramma dopo. La nostra app salva i tempi reali.
+- **Tracciamento panca:** è l'errore maggiore (circa ±4%), più della scala LiDAR (±1%).
+- **Runner macOS:** quelli arm64 di GitHub sono saturi da dicembre 2026. Usiamo `macos-15-intel`. Un job "cancelled" senza passi eseguiti va solo rilanciato.
+- **SideStore:** richiede LocalDevVPN, tolta dall'App Store a dicembre 2026. Per ora si usa iloader via cavo, da ripetere entro 7 giorni.
+- **iloader:** l'errore -29004 è un rifiuto di Apple all'accesso, segnalato dal 20/12/2026 circa.
+
+## Dati fuori da questo repository
+Script Python di riferimento, misure e riepilogo sono in 3 zip dell'utente: `VBT_parte1_base`, `VBT_parte2_video_panca`, `VBT_parte3_video_stacco`. Chiedili solo se servono. Non caricarli qui.

@@ -1,0 +1,16 @@
+# Decisioni
+
+Una riga per decisione. Non riaprire una decisione senza un fatto nuovo.
+
+| Data | Decisione | Motivo |
+|---|---|---|
+| 12/12/2026 | Nessuna spesa: niente Mac né Apple Developer Program | Vincolo dell'utente |
+| 14/12/2026 | Soglia di inizio e fine concentrica: 0,03 m/s | Non allinearla ad altre app |
+| 14/12/2026 | Disco di riferimento: 450 mm | Confermato dall'utente e dal LiDAR (451 mm) |
+| 24/12/2026 | Niente tempo reale: risultati a fine serie | Durante la serie l'utente è concentrato |
+| 24/12/2026 | LiDAR obbligatorio per la scala | Non dipende dal diametro del disco |
+| 24/12/2026 | Una sola app nativa che registra e calcola | Nessun file da gestire in palestra |
+| 24/12/2026 | Scartata la web app con Stray Scanner | Chiedeva di scegliere una cartella dopo ogni serie |
+| 24/12/2026 | Accettato il rinnovo della firma ogni 7 giorni | Conseguenza dell'Apple ID gratuito |
+| 24/12/2026 | Repository pubblico, solo codice | Compilazione gratuita |
+| 24/12/2026 | Handover con `STATO.md`, `DECISIONI.md` e `/handover` | Nuove chat informate con poco contesto |
