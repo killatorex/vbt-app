@@ -14,3 +14,4 @@ Una riga per decisione. Non riaprire una decisione senza un fatto nuovo.
 | 24/12/2026 | Accettato il rinnovo della firma ogni 7 giorni | Conseguenza dell'Apple ID gratuito |
 | 24/12/2026 | Repository pubblico, solo codice | Compilazione gratuita |
 | 24/12/2026 | Handover con `STATO.md`, `DECISIONI.md` e `/handover` | Nuove chat informate con poco contesto |
+| 24/12/2026 | Installazione da PC Windows con iloader; scartati Mac e iPad | Il PC è disponibile per il rinnovo ogni 7 giorni; iloader non esiste per iPad |

@@ -19,7 +19,7 @@ Fase 1 di 3: app minima **compilata, mai provata su iPhone**.
 | Calcolo delle velocità | Non iniziato |
 
 ## Prossimo passo
-L'utente installa `VBT.ipa` con iloader e prova l'app a casa. Ha già ricevuto le istruzioni: chiedigli l'esito. Verifiche:
+Installazione guidata in corso. Tappa 1: iTunes e iloader su PC, iPhone visibile in "iDevice" (attesa conferma). Tappa 2: accesso con Apple ID secondario e "Importa IPA". Poi prova a casa. Verifiche:
 1. L'app si apre e mostra l'immagine della fotocamera.
 2. Tocco su un oggetto largo almeno 40 cm, a 2–3 m: la distanza corrisponde al metro.
 3. Il cerchio giallo coincide con il bordo di un disco da 450 mm.
@@ -41,7 +41,7 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 - **Tracciamento panca:** è l'errore maggiore (circa ±4%), più della scala LiDAR (±1%).
 - **Runner macOS:** quelli arm64 di GitHub sono saturi da dicembre 2026. Usiamo `macos-15-intel`. Un job "cancelled" senza passi eseguiti va solo rilanciato.
 - **SideStore:** richiede LocalDevVPN, tolta dall'App Store a dicembre 2026. Per ora si usa iloader via cavo, da ripetere entro 7 giorni.
-- **iloader:** l'errore -29004 è un rifiuto di Apple all'accesso, segnalato dal 20/12/2026 circa.
+- **iloader:** l'errore -29004 è un rifiuto di Apple all'accesso, segnalato dal 20/12/2026 circa. Rimedi riferiti dagli utenti, non ufficiali: "Resetta stato anisette", poi riprovare. Funzionamento con iOS 27 non confermato.
 
 ## Dati fuori da questo repository
 Script Python di riferimento, misure e riepilogo sono in 3 zip dell'utente: `VBT_parte1_base`, `VBT_parte2_video_panca`, `VBT_parte3_video_stacco`. Chiedili solo se servono. Non caricarli qui.
