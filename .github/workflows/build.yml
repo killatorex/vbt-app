@@ -14,7 +14,8 @@ jobs:
       - run: swift test
         working-directory: Core
   build:
-    runs-on: macos-latest
+    # Intel: i runner macOS arm64 possono restare in coda oltre il limite.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
