@@ -13,7 +13,11 @@ public struct FrameClock {
         period = 1 / nominalFPS
     }
 
-    public mutating func add(_ timestamp: Double) {
+    /// Restituisce false, senza contarlo, se il fotogramma non è successivo all'ultimo.
+    /// ARKit a volte ne consegna uno in ritardo: scriverlo nel video interrompe la registrazione.
+    @discardableResult
+    public mutating func add(_ timestamp: Double) -> Bool {
+        guard frames == 0 || timestamp > last else { return false }
         if frames == 0 {
             first = timestamp
         } else {
@@ -23,6 +27,7 @@ public struct FrameClock {
         }
         last = timestamp
         frames += 1
+        return true
     }
 
     public var effectiveFPS: Double {
