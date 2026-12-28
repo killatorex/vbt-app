@@ -29,5 +29,7 @@ public struct FrameClock {
         last > first ? Double(frames - 1) / (last - first) : 0
     }
 
+    public var duration: Double { last - first }
+
     public var longestGapMS: Double { longestGap * 1000 }
 }

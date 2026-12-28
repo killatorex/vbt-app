@@ -127,7 +127,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
                 DispatchQueue.main.async {
                     self.isSaving = false
                     if let error {
-                        self.message = "Registrazione non salvata: \(error.localizedDescription)"
+                        self.message = "Registrazione non salvata: \(error.localizedDescription)\n\(errorCodes(error))"
                     } else {
                         self.summary = summary
                     }
@@ -138,11 +138,20 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
 
     private func fail(_ error: Error) {
         let failed = recorder
+        let clock = recordingClock
         recorder = nil
         failed?.finish { _ in }
+        // Dati per risalire alla causa da una schermata.
+        let details = [
+            error.localizedDescription,
+            errorCodes(error),
+            String(format: "Durata %.2f s, intervallo massimo %.1f ms", clock.duration, clock.longestGapMS),
+            "Salvati \(failed?.written ?? 0), persi \(clock.missedFrames) + \(failed?.skipped ?? 0)",
+            "Stato termico \(ProcessInfo.processInfo.thermalState.rawValue) su 3",
+        ].joined(separator: "\n")
         DispatchQueue.main.async {
             self.isRecording = false
-            self.message = "Registrazione interrotta: \(error.localizedDescription)"
+            self.message = "Registrazione interrotta: \(details)"
         }
     }
 

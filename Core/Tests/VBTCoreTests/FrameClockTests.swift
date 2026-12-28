@@ -11,6 +11,7 @@ final class FrameClockTests: XCTestCase {
     func testRegularFrames() {
         let c = clock(Array(0...60))
         XCTAssertEqual(c.frames, 61)
+        XCTAssertEqual(c.duration, 1, accuracy: 0.001)
         XCTAssertEqual(c.effectiveFPS, 60, accuracy: 0.001)
         XCTAssertEqual(c.missedFrames, 0)
         XCTAssertEqual(c.longestGapMS, 16.667, accuracy: 0.01)
