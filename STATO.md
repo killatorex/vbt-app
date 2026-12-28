@@ -34,6 +34,7 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 ## Dopo la prova
 - **Fase 2:** tracciamento del disco robusto, poi MCV, ROM e perdita di velocità. Prima in confronto con gli script Python di riferimento.
 - **Fase 3:** carico e RPE, storico, massimale stimato. Profondità dello squat esclusa: non ancora affidabile.
+- **Fine serie, a test conclusi:** video analizzato con scelta di salvataggio in Galleria, poi eliminazione di video originale e CSV (vedi `DECISIONI.md`).
 - Da decidere: una sola definizione di inizio concentrica per le tre alzate.
 
 ## Trappole note
