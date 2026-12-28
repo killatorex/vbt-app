@@ -6,20 +6,20 @@ Aggiornato: 28/12/2026. Massimo 60 righe: riscrivi, non accumulare.
 App unica per iPhone 16 Pro. A fine serie mostra velocità media (MCV) per ripetizione, ROM e perdita di velocità. Il LiDAR dà la scala.
 
 ## Dove siamo
-Fase 1 di 3: app minima **compilata, mai provata su iPhone**.
+Fase 1 di 3: app minima **installata e aperta su iPhone il 28/12**. Misure ancora da verificare con il metro.
 
 | Parte | Stato |
 |---|---|
 | Distanza del disco dal LiDAR | Fatta. Provata su 20 fotogrammi reali: scala 3,544–3,556 mm/px, attesa 3,549 |
-| Registrazione con tempi reali | Fatta, da provare su iPhone |
+| Registrazione con tempi reali | Fatta. Anteprima a 60,0 fps su iPhone; registrazione da provare |
 | Compilazione su GitHub | Riuscita: l'ultima è `build-3`, stessa app di `build-2` |
 | Test dei calcoli | 16 su 16 superati |
 | Handover per nuove chat | Attivo, provato una volta |
-| Installazione sull'iPhone | Riuscita con iloader il 28/12; prima apertura da confermare |
+| Installazione sull'iPhone | Riuscita con iloader il 28/12. Firma valida 7 giorni |
 | Calcolo delle velocità | Non iniziato |
 
 ## Prossimo passo
-`VBT.ipa` installata con iloader (28/12). In attesa: autorizzazione dello sviluppatore, Modalità sviluppatore, prima apertura. Poi prova a casa. Verifiche:
+Prova a casa. Fatta la verifica 1. Mancano la 2, la 3 e la 4:
 1. L'app si apre e mostra l'immagine della fotocamera.
 2. Tocco su un oggetto largo almeno 40 cm, a 2–3 m: la distanza corrisponde al metro.
 3. Il cerchio giallo coincide con il bordo di un disco da 450 mm.
@@ -28,8 +28,7 @@ Fase 1 di 3: app minima **compilata, mai provata su iPhone**.
 File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 
 ## In attesa dell'utente
-- Autorizzazioni sull'iPhone e prima apertura.
-- Esito della prova.
+- Esito delle verifiche 2, 3 e 4.
 
 ## Dopo la prova
 - **Fase 2:** tracciamento del disco robusto, poi MCV, ROM e perdita di velocità. Prima in confronto con gli script Python di riferimento.
