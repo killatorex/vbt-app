@@ -1,6 +1,6 @@
 # Stato del progetto
 
-Aggiornato: 24/12/2026. Massimo 60 righe: riscrivi, non accumulare.
+Aggiornato: 28/12/2026. Massimo 60 righe: riscrivi, non accumulare.
 
 ## Obiettivo
 App unica per iPhone 16 Pro. A fine serie mostra velocità media (MCV) per ripetizione, ROM e perdita di velocità. Il LiDAR dà la scala.
@@ -12,14 +12,14 @@ Fase 1 di 3: app minima **compilata, mai provata su iPhone**.
 |---|---|
 | Distanza del disco dal LiDAR | Fatta. Provata su 20 fotogrammi reali: scala 3,544–3,556 mm/px, attesa 3,549 |
 | Registrazione con tempi reali | Fatta, da provare su iPhone |
-| Compilazione su GitHub | Riuscita il 24/12 (`build-2`). `build-3` era in coda alla chiusura: stessa app, se è annullata ignorala |
+| Compilazione su GitHub | Riuscita: l'ultima è `build-3`, stessa app di `build-2` |
 | Test dei calcoli | 16 su 16 superati |
 | Handover per nuove chat | Attivo, provato una volta |
 | Installazione sull'iPhone | Da fare |
 | Calcolo delle velocità | Non iniziato |
 
 ## Prossimo passo
-Installazione guidata in corso. Tappa 1: iTunes e iloader su PC, iPhone visibile in "iDevice" (attesa conferma). Tappa 2: accesso con Apple ID secondario e "Importa IPA". Poi prova a casa. Verifiche:
+Installazione guidata in corso. Apple ID secondario creato e iloader scaricato (28/12). In attesa: iPhone visibile in "iDevice", accesso, "Importa IPA", autorizzazione dello sviluppatore, Modalità sviluppatore. Poi prova a casa. Verifiche:
 1. L'app si apre e mostra l'immagine della fotocamera.
 2. Tocco su un oggetto largo almeno 40 cm, a 2–3 m: la distanza corrisponde al metro.
 3. Il cerchio giallo coincide con il bordo di un disco da 450 mm.
@@ -28,7 +28,7 @@ Installazione guidata in corso. Tappa 1: iTunes e iloader su PC, iPhone visibile
 File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 
 ## In attesa dell'utente
-- Apple ID secondario, iTunes e iloader su PC Windows. iPhone con iOS 27.
+- Installazione da PC Windows con iloader. iPhone con iOS 27.
 - Esito della prova.
 
 ## Dopo la prova
