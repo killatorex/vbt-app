@@ -16,8 +16,16 @@ jobs:
       - run: swift test
         working-directory: Core
   build:
-    # Intel: i runner macOS arm64 possono restare in coda oltre il limite.
-    runs-on: macos-15-intel
+    # I Mac di GitHub sono spesso occupati: più tipi in parallelo, pubblica il primo che finisce.
+    # Gli altri possono risultare annullati o falliti: conta la release.
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15-intel, macos-15, macos-26-intel]
+    runs-on: ${{ matrix.mac }}
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
@@ -36,19 +44,17 @@ jobs:
           cd build/ipa && zip -qry VBT.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: VBT
+          name: VBT-${{ matrix.mac }}
           path: build/ipa/VBT.ipa
           if-no-files-found: error
-  release:
-    needs: [test, build]
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: VBT
-      - run: gh release create "build-${{ github.run_number }}" VBT.ipa --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Build ${{ github.run_number }}" --notes "IPA senza firma, da installare con SideStore."
+      - name: Pubblica, se nessun altro Mac l'ha già fatto
+        if: github.ref == 'refs/heads/main'
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 && exit 0
+          gh release create "$TAG" build/ipa/VBT.ipa --target "$GITHUB_SHA" --title "Build ${{ github.run_number }}" \
+            --notes "IPA senza firma, da installare con iloader. Compilata su ${{ matrix.mac }}." \
+            || gh release view "$TAG"
         env:
+          TAG: build-${{ github.run_number }}
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
