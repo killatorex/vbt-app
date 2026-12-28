@@ -11,14 +11,14 @@ Fase 1 di 3: app minima installata e aperta su iPhone il 28/12 (`build-3`). Le p
 | Parte | Stato |
 |---|---|
 | Distanza dal LiDAR | Verificata in parte. Su parete: 2,041 m a 2,00 m (+2,05%, fuori da ±1%); 2,998 m a 3,00 m (−0,07%). Una lettura per distanza, causa ignota |
-| Registrazione | 60,0 fps. In `build-3` si è interrotta dopo 23,2 s. Correzione in `build-5`: test dei calcoli superati, **non provata su iPhone** |
-| Compilazione su GitHub | `build-5` in coda alla chiusura del 28/12. `build-4` annullata: è normale |
+| Registrazione | 60,0 fps. In `build-3` si è interrotta dopo 23,2 s. Correzione in `build-6`: test dei calcoli superati, **non provata su iPhone** |
+| Compilazione su GitHub | `build-6` in coda il 28/12. `build-4` e `build-5` mai pubblicate: nessun Mac libero |
 | Test dei calcoli | 20 su 20 superati (28/12) |
 | Installazione sull'iPhone | Riuscita con iloader da PC Windows. Firma valida 7 giorni, fino a circa il 4/1/2027 |
 | Calcolo delle velocità | Non iniziato |
 
 ## Prossimo passo
-Controlla in Releases se `build-5` esiste. Se la compilazione è annullata o fallita, rilanciala o correggila. Se esiste, chiedi all'utente di:
+Controlla in Releases se `build-6` esiste. Se la compilazione è annullata o fallita, rilanciala o correggila. Se esiste, chiedi all'utente di:
 1. Scaricare di nuovo `VBT.ipa` e ripetere "Import IPA" in iloader, senza eliminare prima VBT.
 2. Registrare almeno 60 s e mandare la schermata del riepilogo. Attesi circa 3600 fotogrammi; 1 o 2 persi sono accettabili.
 3. Se si interrompe ancora, mandare la schermata dell'errore: ora mostra codici e dati.
@@ -30,7 +30,7 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 - Risposta alla proposta di iniziare la fase 2 sui video esistenti. Se sì, serve `VBT_parte1_base`.
 
 ## Processi rimasti aperti
-- Prova su Mac di GitHub con due fotogrammi scambiati: https://github.com/killatorex/vbt-app/actions/runs/52355070253. Conferma o smentisce la causa dell'interruzione. Leggi le righe `ESITO` del registro. Codice nella cronologia del ramo `claude/intelligent-ride-q0g0wq`, che non contiene altro da unire.
+- Prova su Mac di GitHub con due fotogrammi scambiati: https://github.com/killatorex/vbt-app/actions/runs/52355070253. Conferma o smentisce la causa dell'interruzione. Annullata finora per mancanza di Mac: rilanciala, poi leggi le righe `ESITO` del registro. Codice nella cronologia del ramo `claude/intelligent-ride-q0g0wq`, che non contiene altro da unire.
 - Il controllo automatico delle code finisce con la chat del 28/12.
 
 ## Dopo la prova
@@ -45,7 +45,7 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 - **Fotogrammi in ritardo:** ARKit a volte consegna un fotogramma dopo quello successivo, senza profondità (visto 1 su 1393). `FrameClock.add` lo scarta e lo conta tra i persi. Causa quasi certa dell'interruzione: scriverlo fa fallire il video.
 - **Focale variabile:** `fx` cambia con la messa a fuoco (circa 1336 e 1368 px in due misure del 28/12, +2,4%). Nei calcoli usa `fx` di ogni fotogramma dal CSV, non un valore fisso.
 - **Tracciamento panca:** è l'errore maggiore (circa ±4%), più della scala LiDAR (±1%).
-- **Runner macOS:** quelli arm64 di GitHub sono saturi da dicembre 2026. Usiamo `macos-15-intel`. Un job "cancelled" senza passi eseguiti va solo rilanciato.
+- **Runner macOS:** quelli di GitHub sono saturi da fine 2026, anche gli Intel. Un job senza passi eseguiti va solo rilanciato. La compilazione usa più tipi di Mac in parallelo: guarda se la release esiste, non il colore dell'esecuzione.
 - **SideStore:** richiede LocalDevVPN, tolta dall'App Store a dicembre 2026. Per ora si usa iloader via cavo, da ripetere entro 7 giorni.
 - **iloader:** l'errore -29004 è un rifiuto di Apple all'accesso, segnalato dal 20/12/2026 circa. Rimedi riferiti dagli utenti, non ufficiali: "Resetta stato anisette", poi riprovare. Installazione riuscita il 28/12 senza questo errore.
 
