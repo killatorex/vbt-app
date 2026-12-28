@@ -15,11 +15,11 @@ Fase 1 di 3: app minima **compilata, mai provata su iPhone**.
 | Compilazione su GitHub | Riuscita: l'ultima è `build-3`, stessa app di `build-2` |
 | Test dei calcoli | 16 su 16 superati |
 | Handover per nuove chat | Attivo, provato una volta |
-| Installazione sull'iPhone | Da fare |
+| Installazione sull'iPhone | Riuscita con iloader il 28/12; prima apertura da confermare |
 | Calcolo delle velocità | Non iniziato |
 
 ## Prossimo passo
-Installazione guidata in corso. Apple ID secondario creato e iloader scaricato (28/12). In attesa: iPhone visibile in "iDevice", accesso, "Importa IPA", autorizzazione dello sviluppatore, Modalità sviluppatore. Poi prova a casa. Verifiche:
+`VBT.ipa` installata con iloader (28/12). In attesa: autorizzazione dello sviluppatore, Modalità sviluppatore, prima apertura. Poi prova a casa. Verifiche:
 1. L'app si apre e mostra l'immagine della fotocamera.
 2. Tocco su un oggetto largo almeno 40 cm, a 2–3 m: la distanza corrisponde al metro.
 3. Il cerchio giallo coincide con il bordo di un disco da 450 mm.
@@ -28,7 +28,7 @@ Installazione guidata in corso. Apple ID secondario creato e iloader scaricato (
 File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 
 ## In attesa dell'utente
-- Installazione da PC Windows con iloader. iPhone con iOS 27.
+- Autorizzazioni sull'iPhone e prima apertura.
 - Esito della prova.
 
 ## Dopo la prova
@@ -41,7 +41,7 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 - **Tracciamento panca:** è l'errore maggiore (circa ±4%), più della scala LiDAR (±1%).
 - **Runner macOS:** quelli arm64 di GitHub sono saturi da dicembre 2026. Usiamo `macos-15-intel`. Un job "cancelled" senza passi eseguiti va solo rilanciato.
 - **SideStore:** richiede LocalDevVPN, tolta dall'App Store a dicembre 2026. Per ora si usa iloader via cavo, da ripetere entro 7 giorni.
-- **iloader:** l'errore -29004 è un rifiuto di Apple all'accesso, segnalato dal 20/12/2026 circa. Rimedi riferiti dagli utenti, non ufficiali: "Resetta stato anisette", poi riprovare. Funzionamento con iOS 27 non confermato.
+- **iloader:** l'errore -29004 è un rifiuto di Apple all'accesso, segnalato dal 20/12/2026 circa. Rimedi riferiti dagli utenti, non ufficiali: "Resetta stato anisette", poi riprovare. Installazione riuscita il 28/12 senza questo errore.
 
 ## Dati fuori da questo repository
 Script Python di riferimento, misure e riepilogo sono in 3 zip dell'utente: `VBT_parte1_base`, `VBT_parte2_video_panca`, `VBT_parte3_video_stacco`. Chiedili solo se servono. Non caricarli qui.
