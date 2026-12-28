@@ -24,6 +24,23 @@ final class FrameClockTests: XCTestCase {
         XCTAssertEqual(c.effectiveFPS, 30, accuracy: 0.001)
     }
 
+    /// Caso reale del 28/12/2026: ARKit consegna un fotogramma dopo quello successivo.
+    func testRejectsLateFrame() {
+        var c = FrameClock(nominalFPS: 60)
+        let accepted = [3173.347230, 3173.380577, 3173.363903, 3173.397250].map { c.add($0) }
+        XCTAssertEqual(accepted, [true, true, false, true])
+        XCTAssertEqual(c.frames, 3)
+        XCTAssertEqual(c.missedFrames, 1)
+        XCTAssertEqual(c.longestGapMS, 33.347, accuracy: 0.01)
+    }
+
+    func testRejectsRepeatedFrame() {
+        var c = FrameClock(nominalFPS: 60)
+        XCTAssertTrue(c.add(1))
+        XCTAssertFalse(c.add(1))
+        XCTAssertEqual(c.frames, 1)
+    }
+
     func testNoFramesAndOneFrame() {
         XCTAssertEqual(clock([]).effectiveFPS, 0)
         XCTAssertEqual(clock([5]).effectiveFPS, 0)

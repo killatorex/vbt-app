@@ -164,8 +164,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         latestDisc = disc
         latestScale = disc.map { millimetresPerPixel(distanceMM: $0.distanceMM, fx: fx) }
 
-        if let recorder {
-            recordingClock.add(frame.timestamp)
+        if let recorder, recordingClock.add(frame.timestamp) {
             do {
                 try recorder.append(frame, disc: disc)
             } catch {
