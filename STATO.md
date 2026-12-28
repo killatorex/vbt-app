@@ -12,13 +12,13 @@ Fase 1 di 3: app minima installata e aperta su iPhone il 28/12 (`build-3`). Le p
 |---|---|
 | Distanza dal LiDAR | Verificata in parte. Su parete: 2,041 m a 2,00 m (+2,05%, fuori da ±1%); 2,998 m a 3,00 m (−0,07%). Una lettura per distanza, causa ignota |
 | Registrazione | 60,0 fps. In `build-3` si è interrotta dopo 23,2 s. Correzione in `build-6`: test dei calcoli superati, **non provata su iPhone** |
-| Compilazione su GitHub | `build-6` in coda il 28/12. `build-4` e `build-5` mai pubblicate: nessun Mac libero |
+| Compilazione su GitHub | `build-6` pubblicata il 28/12 (Xcode 26.6). `build-4` e `build-5` mai pubblicate: nessun Mac libero |
 | Test dei calcoli | 20 su 20 superati (28/12) |
 | Installazione sull'iPhone | Riuscita con iloader da PC Windows. Firma valida 7 giorni, fino a circa il 4/1/2027 |
 | Calcolo delle velocità | Non iniziato |
 
 ## Prossimo passo
-Controlla in Releases se `build-6` esiste. Se la compilazione è annullata o fallita, rilanciala o correggila. Se esiste, chiedi all'utente di:
+`build-6` è pronta, l'utente è stato avvisato il 28/12. Chiedigli di:
 1. Scaricare di nuovo `VBT.ipa` e ripetere "Import IPA" in iloader, senza eliminare prima VBT.
 2. Registrare almeno 60 s e mandare la schermata del riepilogo. Attesi circa 3600 fotogrammi; 1 o 2 persi sono accettabili.
 3. Se si interrompe ancora, mandare la schermata dell'errore: ora mostra codici e dati.
@@ -30,7 +30,7 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 - Risposta alla proposta di iniziare la fase 2 sui video esistenti. Se sì, serve `VBT_parte1_base`.
 
 ## Processi rimasti aperti
-- Prova su Mac di GitHub con due fotogrammi scambiati: https://github.com/killatorex/vbt-app/actions/runs/52355070253. Conferma o smentisce la causa dell'interruzione. Annullata finora per mancanza di Mac: rilanciala, poi leggi le righe `ESITO` del registro. Codice nella cronologia del ramo `claude/intelligent-ride-q0g0wq`, che non contiene altro da unire.
+- Prova su Mac di GitHub con due fotogrammi scambiati: https://github.com/killatorex/vbt-app/actions/runs/52355070253. Conferma o smentisce la causa dell'interruzione. Rilanciata il 28/12 sera. Se è annullata per mancanza di Mac, rilanciala; poi leggi le righe `ESITO` del registro. Codice nella cronologia del ramo `claude/intelligent-ride-q0g0wq`, che non contiene altro da unire.
 - Il controllo automatico delle code finisce con la chat del 28/12.
 
 ## Dopo la prova
