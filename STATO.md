@@ -11,9 +11,9 @@ Fase 1 di 3: app minima **installata e aperta su iPhone il 28/12**. Distanza ver
 | Parte | Stato |
 |---|---|
 | Distanza del disco dal LiDAR | Fatta. Provata su 20 fotogrammi reali: scala 3,544–3,556 mm/px, attesa 3,549 |
-| Registrazione con tempi reali | Fatta. Anteprima a 60,0 fps su iPhone; registrazione di 1,1 s senza fotogrammi persi; 30 s da provare |
+| Registrazione con tempi reali | Fatta. Anteprima a 60,0 fps su iPhone; **si interrompe dopo circa 20 s**, da correggere |
 | Compilazione su GitHub | Riuscita: l'ultima è `build-3`, stessa app di `build-2` |
-| Test dei calcoli | 16 su 16 superati |
+| Test dei calcoli | 18 su 18 superati |
 | Handover per nuove chat | Attivo, provato una volta |
 | Installazione sull'iPhone | Riuscita con iloader il 28/12. Firma valida 7 giorni |
 | Calcolo delle velocità | Non iniziato |
@@ -28,7 +28,8 @@ Prova a casa. Verifica 1 superata. Verifica 2, su parete: 2,041 m a 2,00 m (+2,0
 File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 
 ## In attesa dell'utente
-- Verifica 4 da ripetere: la prima registrazione aveva 65 fotogrammi (1,1 s) invece di 30 s. In palestra, schermata del cerchio sul disco (verifica 3).
+- Verifica 4 **fallita** il 28/12: registrazione interrotta dopo circa 20 s (stima dell'utente), causa ignota. Serve la schermata dell'errore con `build-4`, che mostra i codici, o `fotogrammi.csv` della serie interrotta.
+- In palestra: schermata del cerchio sul disco (verifica 3).
 
 ## Dopo la prova
 - **Fase 2:** tracciamento del disco robusto, poi MCV, ROM e perdita di velocità. Prima in confronto con gli script Python di riferimento.
@@ -37,6 +38,7 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 
 ## Trappole note
 - **Tempi:** `rgb.mp4` di Stray Scanner non contiene i tempi reali. Usa `odometry.csv`; il video parte un fotogramma dopo. Effetto sulla MCV: fino a circa 1,5%. La nostra app salva i tempi reali.
+- **Misura non plausibile accettata:** l'app ha mostrato 0,250 m con dispersione ±1152 mm e permesso di registrare. Da proporre: un limite alla dispersione.
 - **Focale variabile:** `fx` cambia con la messa a fuoco (circa 1336 e 1368 px in due misure del 28/12, +2,4%). Nei calcoli usa `fx` di ogni fotogramma dal CSV, non un valore fisso.
 - **Tracciamento panca:** è l'errore maggiore (circa ±4%), più della scala LiDAR (±1%).
 - **Runner macOS:** quelli arm64 di GitHub sono saturi da dicembre 2026. Usiamo `macos-15-intel`. Un job "cancelled" senza passi eseguiti va solo rilanciato.
