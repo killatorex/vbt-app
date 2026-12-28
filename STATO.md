@@ -6,7 +6,7 @@ Aggiornato: 28/12/2026. Massimo 60 righe: riscrivi, non accumulare.
 App unica per iPhone 16 Pro. A fine serie mostra velocità media (MCV) per ripetizione, ROM e perdita di velocità. Il LiDAR dà la scala.
 
 ## Dove siamo
-Fase 1 di 3: app minima **installata e aperta su iPhone il 28/12**. Misure ancora da verificare con il metro.
+Fase 1 di 3: app minima **installata e aperta su iPhone il 28/12**. Distanza verificata solo in parte.
 
 | Parte | Stato |
 |---|---|
@@ -19,7 +19,7 @@ Fase 1 di 3: app minima **installata e aperta su iPhone il 28/12**. Misure ancor
 | Calcolo delle velocità | Non iniziato |
 
 ## Prossimo passo
-Prova a casa. Fatta la verifica 1. Mancano la 2, la 3 e la 4:
+Prova a casa. Verifica 1 superata. Verifica 2, su parete: 2,041 m a 2,00 m (+2,05%, fuori da ±1%) e 2,998 m a 3,00 m (−0,07%). Una sola lettura per distanza, causa ignota. Mancano la 3 e la 4:
 1. L'app si apre e mostra l'immagine della fotocamera.
 2. Tocco su un oggetto largo almeno 40 cm, a 2–3 m: la distanza corrisponde al metro.
 3. Il cerchio giallo coincide con il bordo di un disco da 450 mm.
@@ -28,7 +28,7 @@ Prova a casa. Fatta la verifica 1. Mancano la 2, la 3 e la 4:
 File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 
 ## In attesa dell'utente
-- Esito delle verifiche 2, 3 e 4.
+- Schermata del riepilogo (verifica 4) e, in palestra, schermata del cerchio sul disco (verifica 3).
 
 ## Dopo la prova
 - **Fase 2:** tracciamento del disco robusto, poi MCV, ROM e perdita di velocità. Prima in confronto con gli script Python di riferimento.
