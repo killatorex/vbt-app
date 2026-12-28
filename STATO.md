@@ -14,11 +14,11 @@ Fase 1 di 3: app minima installata e aperta su iPhone il 28/12 (`build-3`). Le p
 | Registrazione | 60,0 fps. In `build-3` si è interrotta dopo 23,2 s. Correzione in `build-6`: test dei calcoli superati, **non provata su iPhone** |
 | Compilazione su GitHub | `build-6` pubblicata il 28/12 (Xcode 26.6). `build-4` e `build-5` mai pubblicate: nessun Mac libero |
 | Test dei calcoli | 20 su 20 superati (28/12) |
-| Installazione sull'iPhone | Riuscita con iloader da PC Windows. Firma valida 7 giorni, fino a circa il 4/1/2027 |
+| Installazione sull'iPhone | Riuscita con iloader da PC Windows. Firma valida 7 giorni, fino a circa il 4/1/2027 (con `build-6` riparte da 7 giorni) |
 | Calcolo delle velocità | Non iniziato |
 
 ## Prossimo passo
-`build-6` è pronta, l'utente è stato avvisato il 28/12. Chiedigli di:
+Provare `build-6` su iPhone. L'utente ha già le istruzioni dal 28/12 e non ha ancora risposto. Chiedigli di:
 1. Scaricare di nuovo `VBT.ipa` e ripetere "Import IPA" in iloader, senza eliminare prima VBT.
 2. Registrare almeno 60 s e mandare la schermata del riepilogo. Attesi circa 3600 fotogrammi; 1 o 2 persi sono accettabili.
 3. Se si interrompe ancora, mandare la schermata dell'errore: ora mostra codici e dati.
@@ -44,7 +44,7 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 - **Fotogrammi in ritardo:** ARKit a volte consegna un fotogramma dopo quello successivo, senza profondità (visto 1 su 1393). `FrameClock.add` lo scarta e lo conta tra i persi. Causa quasi certa dell'interruzione: scriverlo fa fallire il video.
 - **Focale variabile:** `fx` cambia con la messa a fuoco (circa 1336 e 1368 px in due misure del 28/12, +2,4%). Nei calcoli usa `fx` di ogni fotogramma dal CSV, non un valore fisso.
 - **Tracciamento panca:** è l'errore maggiore (circa ±4%), più della scala LiDAR (±1%).
-- **Runner macOS:** quelli di GitHub sono saturi da fine 2026, anche gli Intel. Un job senza passi eseguiti va solo rilanciato. La compilazione usa più tipi di Mac in parallelo: guarda se la release esiste, non il colore dell'esecuzione.
+- **Runner macOS:** quelli di GitHub sono saturi da fine 2026, anche gli Intel. Un job senza passi eseguiti non indica un errore del codice: rilancialo a mano, non in automatico, perché ogni tentativo fallito invia una mail all'utente. La compilazione usa più tipi di Mac in parallelo: guarda se la release esiste, non il colore dell'esecuzione.
 - **SideStore:** richiede LocalDevVPN, tolta dall'App Store a dicembre 2026. Per ora si usa iloader via cavo, da ripetere entro 7 giorni.
 - **iloader:** l'errore -29004 è un rifiuto di Apple all'accesso, segnalato dal 20/12/2026 circa. Rimedi riferiti dagli utenti, non ufficiali: "Resetta stato anisette", poi riprovare. Installazione riuscita il 28/12 senza questo errore.
 
