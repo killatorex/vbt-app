@@ -30,8 +30,7 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 - Risposta alla proposta di iniziare la fase 2 sui video esistenti. Se sì, serve `VBT_parte1_base`.
 
 ## Processi rimasti aperti
-- Prova su Mac di GitHub con due fotogrammi scambiati: https://github.com/killatorex/vbt-app/actions/runs/52355070253. Conferma o smentisce la causa dell'interruzione. Rilanciata il 28/12 sera. Se è annullata per mancanza di Mac, rilanciala; poi leggi le righe `ESITO` del registro. Codice nella cronologia del ramo `claude/intelligent-ride-q0g0wq`, che non contiene altro da unire.
-- Il controllo automatico delle code finisce con la chat del 28/12.
+- Nessuno. La prova su Mac con due fotogrammi scambiati (run 52355070253) è fermata il 28/12: 8 tentativi senza Mac libero, ognuno con una mail di errore all'utente. Non rilanciarla in automatico. La conferma della correzione viene dalla registrazione di almeno 60 s su iPhone. Se si interrompe ancora, il codice della prova è nella cronologia del ramo `claude/intelligent-ride-q0g0wq`.
 
 ## Dopo la prova
 - **Fase 2:** tracciamento del disco robusto, poi MCV, ROM e perdita di velocità. Prima in confronto con gli script Python di riferimento.
