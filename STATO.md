@@ -18,13 +18,13 @@ Fase 1 di 3: app minima installata su iPhone. Prove a casa concluse il 29/12. Ma
 | Calcolo delle velocità | Non iniziato |
 
 ## Prossimo passo
-Attendere la risposta dell'utente sull'inizio della fase 2 (sotto). Se una registrazione si interrompe ancora, chiedere la schermata dell'errore: mostra codici e dati.
+Fase 2 approvata dall'utente il 29/12. Bloccata: servono script e video di riferimento (vedi "Dati fuori da questo repository"). Poi proporre il metodo e attendere l'ok. Se una registrazione si interrompe ancora, chiedere la schermata dell'errore: mostra codici e dati.
 
 File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 
 ## In attesa dell'utente
 - In palestra, a bilanciere fermo: schermata del cerchio giallo sul disco da 450 mm, da due distanze (circa 1 m di differenza). Misura il cerchio in pixel: è la verifica decisiva della scala.
-- Risposta alla proposta di iniziare la fase 2 sui video esistenti. Se sì, serve `VBT_parte1_base`.
+- Scelta sul repository privato per script e video di riferimento.
 
 ## Processi rimasti aperti
 - Nessuno. La prova su Mac con due fotogrammi scambiati (run 52355070253) è fermata il 28/12: 8 tentativi senza Mac libero, ognuno con una mail di errore all'utente. Non rilanciarla in automatico. La registrazione di 62,5 s del 29/12 è riuscita. Se una registrazione si interrompe ancora, il codice della prova è nella cronologia del ramo `claude/intelligent-ride-q0g0wq`.
@@ -47,6 +47,9 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 
 ## Dati fuori da questo repository
 Script Python di riferimento, misure e riepilogo sono in 3 zip dell'utente: `VBT_parte1_base`, `VBT_parte2_video_panca`, `VBT_parte3_video_stacco`. Chiedili solo se servono. Non caricarli qui.
+- **Una chat nuova non vede gli allegati delle chat precedenti.** I 3 zip sono stati allegati il 24/12 nella chat "VBT app iPhone con LiDAR". Prima di richiederli, leggi la cronologia di quella chat: contiene il testo completo di `HANDOVER.md`, `verifica.py`, `bench.py` (calcolo delle ripetizioni in panca) e `depth_scale.py`.
+- Non sono in quella cronologia: `track3.py`, `metriche.py`, `track_red.py`, `track_cerchio.py`, `scala_disco.py`, le tracce CSV e i video.
+- `verifica.py` richiede tutti e 3 gli zip: i video originali sono nelle parti 2 e 3.
 
 - `verifica.py` ripete i calcoli correttamente (24/12, Linux).
 - In `requirements.txt` la versione di OpenCV è errata: installa `opencv-contrib-python-headless==5.1.0.95`. Il file non è ancora corretto.
