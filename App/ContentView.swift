@@ -38,7 +38,10 @@ struct ContentView: View {
 
     private var readings: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if let disc = controller.live.disc, let scale = controller.live.scale {
+            if let disc = controller.live.disc, !disc.isPlausible {
+                Text("Misura non affidabile").font(.title2.bold()).foregroundStyle(.red)
+                Text("Tocca di nuovo il disco. Dispersione ±\(disc.spreadMM, specifier: "%.0f") mm")
+            } else if let disc = controller.live.disc, let scale = controller.live.scale {
                 Text("\(disc.distanceMM / 1000, specifier: "%.3f") m").font(.largeTitle.bold())
                 Text("Scala \(scale, specifier: "%.3f") mm/px · dispersione ±\(disc.spreadMM, specifier: "%.0f") mm")
             } else if controller.hasTarget {
@@ -76,7 +79,7 @@ struct ContentView: View {
         }
         .buttonStyle(.borderedProminent)
         .tint(controller.isRecording ? .red : .blue)
-        .disabled(controller.isSaving || (!controller.isRecording && controller.live.disc == nil))
+        .disabled(controller.isSaving || (!controller.isRecording && controller.live.disc?.isPlausible != true))
     }
 }
 

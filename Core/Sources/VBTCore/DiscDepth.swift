@@ -22,6 +22,9 @@ public struct DiscReading: Equatable {
     public let spreadMM: Double
     public let pixels: Int
 
+    /// Oltre 50 mm il punto toccato non è la faccia di un disco. Soglia stimata: misure valide tra 18 e 23 mm.
+    public var isPlausible: Bool { spreadMM <= 50 }
+
     public init(distanceMM: Double, spreadMM: Double, pixels: Int) {
         self.distanceMM = distanceMM
         self.spreadMM = spreadMM

@@ -19,6 +19,13 @@ private func scene(disc: Float = 3.14, wall: Float = 5, sleeve: Float? = nil,
 }
 
 final class DiscDepthTests: XCTestCase {
+    func testRejectsScatteredReading() {
+        XCTAssertTrue(DiscReading(distanceMM: 3140, spreadMM: 23, pixels: 248).isPlausible)
+        XCTAssertTrue(DiscReading(distanceMM: 3140, spreadMM: 50, pixels: 248).isPlausible)
+        XCTAssertFalse(DiscReading(distanceMM: 3140, spreadMM: 50.1, pixels: 248).isPlausible)
+        XCTAssertFalse(DiscReading(distanceMM: 250, spreadMM: 1152, pixels: 248).isPlausible)
+    }
+
     func testReadsDiscFaceNotWall() throws {
         let r = try XCTUnwrap(readDisc(in: scene(), atX: 128, y: 96, depthFx: 177))
         XCTAssertEqual(r.distanceMM, 3140, accuracy: 0.5)

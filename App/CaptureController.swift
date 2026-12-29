@@ -99,8 +99,16 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         guard !isRecording, !isSaving else { return }
         isRecording = true
         queue.async {
+            // Lo schermo si aggiorna 4 volte al secondo: la misura può essere peggiorata nel frattempo.
+            guard let disc = self.latestDisc, disc.isPlausible else {
+                DispatchQueue.main.async {
+                    self.isRecording = false
+                    self.message = "Misura non affidabile: tocca di nuovo il disco."
+                }
+                return
+            }
             do {
-                self.startDisc = self.latestDisc
+                self.startDisc = disc
                 self.startScale = self.latestScale
                 self.recorder = try SetRecorder(size: self.resolution)
                 self.recordingClock = FrameClock(nominalFPS: Double(self.nominalFPS))
@@ -192,7 +200,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         // Schermo aggiornato circa 4 volte al secondo.
         guard liveClock.frames >= max(2, nominalFPS / 4) else { return }
         let reading = LiveReading(disc: disc, scale: latestScale, fps: liveClock.effectiveFPS,
-                                  ringRadius: disc.map { ringRadius($0, fx: fx) })
+                                  ringRadius: disc.flatMap { $0.isPlausible ? ringRadius($0, fx: fx) : nil })
         liveClock = FrameClock(nominalFPS: Double(nominalFPS))
         liveClock.add(frame.timestamp)
         DispatchQueue.main.async { self.live = reading }
