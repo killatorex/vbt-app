@@ -18,7 +18,7 @@ Fase 1 di 3: app minima installata su iPhone. Prove a casa concluse il 29/12. Ma
 | Calcolo delle velocità | Non iniziato |
 
 ## Prossimo passo
-Fase 2 approvata dall'utente il 29/12. Script e video sono nella chat del 29/12: `verifica.py` ripete i valori attesi di panca e stacco. Leggere gli script di tracciamento, proporre il metodo per l'app e attendere l'ok. Se una registrazione si interrompe ancora, chiedere la schermata dell'errore: mostra codici e dati.
+Fase 2 approvata dall'utente il 29/12. Metodo di tracciamento proposto il 29/12: bordo del disco come nello stacco, per tutte le alzate; template mascherato solo come aggancio. Attendere l'ok prima di scrivere codice. Se una registrazione si interrompe ancora, chiedere la schermata dell'errore: mostra codici e dati.
 
 File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 
@@ -47,8 +47,7 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 ## Dati fuori da questo repository
 Script Python di riferimento, misure e video: 3 zip dell'utente (`VBT_parte1_base`, `VBT_parte2_video_panca`, `VBT_parte3_video_stacco`). Non caricarli qui.
 
-- Destinazione: `killatorex/vbt-riferimento` (privato), creato il 29/12. **Ancora vuoto: caricamento da completare.** Controlla lì prima di chiedere file all'utente.
-- Se è ancora vuoto: gli zip sono allegati nella chat "Continua" del 29/12. Il testo di `HANDOVER.md`, `verifica.py`, `bench.py` e `depth_scale.py` è anche nella cronologia della chat "VBT app iPhone con LiDAR" del 24/12.
+- Sono in `killatorex/vbt-riferimento` (privato), caricati e verificati il 29/12. Collegalo con `add_repo`. Non chiedere più i file all'utente.
 - `verifica.py` richiede tutti e 3 gli zip.
 - `verifica.py` ripete i calcoli correttamente (24/12 e 29/12, Linux).
 - In `requirements.txt` la versione di OpenCV è errata: installa `opencv-contrib-python-headless==5.1.0.95`. Il file non è ancora corretto.
