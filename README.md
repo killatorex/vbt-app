@@ -2,12 +2,12 @@
 
 App per iPhone con LiDAR: misura la distanza del disco e registra la serie.
 
-A fine serie mostra velocità media concentrica (MCV) e ROM di ogni ripetizione, e la perdita di velocità. Per ora solo panca e stacco.
+A fine serie mostra velocità media concentrica (MCV) e ROM di ogni ripetizione, e la perdita di velocità.
 
 ## Uso
 1. Metti l'iPhone in verticale sul treppiede.
 2. Tocca il centro del disco. Il cerchio giallo deve coincidere con il bordo di un disco da 450 mm.
-3. Scegli Panca, Stacco o Squat. Per lo squat l'app salva solo il video.
+3. Scegli Panca, Stacco o Squat.
 4. Con il bilanciere fermo, premi Registra. Tieni il bilanciere fermo per 1 secondo: l'app misura distanza e raggio del disco.
 5. A fine serie premi Stop e leggi i risultati.
 

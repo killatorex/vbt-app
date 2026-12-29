@@ -19,3 +19,4 @@ Una riga per decisione. Non riaprire una decisione senza un fatto nuovo.
 | 28/12/2026 | I risultati numerici restano sempre nell'app, anche se il video è scartato | Pochi KB, servono allo storico |
 | 29/12/2026 | Repository privato `vbt-riferimento` per script, misure e video di riferimento | Le chat nuove non vedono gli allegati: l'utente non deve riallegarli |
 | 29/12/2026 | Tracciamento sulla metà inferiore del bordo del disco, per tutte le alzate | L'immagine campione sbagliava fino a circa 23 mm in panca |
+| 29/12/2026 | Squat: la concentrica parte quando v supera 0,03 m/s dopo il fondo; sosta in buca esclusa | Come la panca. Le MCV del vecchio script includevano la sosta: non sono confrontabili |

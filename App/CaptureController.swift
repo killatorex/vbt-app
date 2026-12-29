@@ -20,8 +20,6 @@ struct SetSummary: Identifiable {
     let resolution: String
     let disc: DiscReading?
     let scale: Double?
-    /// nil = squat: la definizione di concentrica non è ancora decisa.
-    let lift: Lift?
     let reps: [Rep]
     /// Parte dei fotogrammi in cui il disco è stato visto, da 0 a 1.
     let visible: Double
@@ -50,7 +48,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
     /// Misura con il bilanciere fermo, presa alla pressione di Registra: poi il disco lascia il punto toccato.
     private var startDisc: DiscReading?
     private var startScale: Double?
-    private var lift: Lift?
+    private var lift = Lift.bench
     private var tracker: EdgeTracker?
     private var trackRows: [String] = []
     private var visibleFrames = 0
@@ -97,8 +95,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         }
     }
 
-    /// - Parameter lift: alzata da calcolare; nil salva solo video e traccia.
-    func startRecording(lift: Lift?) {
+    func startRecording(lift: Lift) {
         guard !isRecording, !isSaving else { return }
         isRecording = true
         queue.async {
@@ -136,8 +133,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
                 resolution: "\(Int(self.resolution.width)) × \(Int(self.resolution.height))",
                 disc: self.startDisc,
                 scale: self.startScale,
-                lift: self.lift,
-                reps: self.lift.map { self.heights.reps($0) } ?? [],
+                reps: self.heights.reps(self.lift),
                 visible: self.trackRows.isEmpty ? 0 : Double(self.visibleFrames) / Double(self.trackRows.count))
             DispatchQueue.main.async {
                 self.isRecording = false

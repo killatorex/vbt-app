@@ -1,8 +1,8 @@
 import Foundation
 
-/// Le due alzate hanno definizioni diverse di inizio concentrica (vedi `bench.py` e `metriche.py`).
+/// Panca e squat partono dall'alto, lo stacco da terra.
 public enum Lift: String, CaseIterable, Sendable {
-    case bench, deadlift
+    case bench, deadlift, squat
 }
 
 public struct Rep: Equatable {
@@ -42,7 +42,7 @@ public struct HeightTrack {
             let a = max(i - 1, 0), b = min(i + 1, n - 1)
             return (h[b] - h[a]) / Double(b - a) * rate / 1000
         }
-        let segments = lift == .bench ? benchSegments(h, v, rate: rate) : deadliftSegments(h, v, rate: rate)
+        let segments = lift == .deadlift ? fromFloor(h, v, rate: rate) : fromTop(h, v, rate: rate)
         return segments.compactMap { s in
             let duration = Double(s.end - s.start) / rate
             let rom = (h[s.end] - h[s.bottom]) / 1000
@@ -71,8 +71,8 @@ public struct HeightTrack {
 private let threshold = 0.03
 private typealias Segment = (bottom: Int, start: Int, end: Int)
 
-/// Panca: prima la discesa, poi la salita. La sosta al petto è esclusa dal tempo.
-private func benchSegments(_ h: [Double], _ v: [Double], rate: Double) -> [Segment] {
+/// Panca e squat: prima la discesa, poi la salita. La sosta al petto o in buca è esclusa dal tempo.
+private func fromTop(_ h: [Double], _ v: [Double], rate: Double) -> [Segment] {
     peaks(h.map { -$0 }, distance: Int(1.5 * rate), prominence: 150).map { bottom in
         let top = h[bottom..<min(h.count, bottom + Int(5 * rate))].max()!
         var end = bottom
@@ -85,7 +85,7 @@ private func benchSegments(_ h: [Double], _ v: [Double], rate: Double) -> [Segme
 }
 
 /// Stacco: ogni ripetizione parte da terra e supera 250 mm.
-private func deadliftSegments(_ h: [Double], _ v: [Double], rate: Double) -> [Segment] {
+private func fromFloor(_ h: [Double], _ v: [Double], rate: Double) -> [Segment] {
     let still = h.prefix(Int(rate)).sorted()
     let level = still[still.count / 2] + 250
     var segments: [Segment] = []

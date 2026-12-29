@@ -4,8 +4,7 @@ import VBTCore
 struct ContentView: View {
     @StateObject private var controller = CaptureController()
     @Environment(\.scenePhase) private var scenePhase
-    /// "squat" salva il video ma non calcola ancora le velocità.
-    @AppStorage("alzata") private var lift = Lift.bench.rawValue
+    @AppStorage("alzata") private var lift = Lift.bench
 
     var body: some View {
         ZStack {
@@ -58,9 +57,9 @@ struct ContentView: View {
 
     private var liftPicker: some View {
         Picker("Alzata", selection: $lift) {
-            Text("Panca").tag(Lift.bench.rawValue)
-            Text("Stacco").tag(Lift.deadlift.rawValue)
-            Text("Squat").tag("squat")
+            Text("Panca").tag(Lift.bench)
+            Text("Stacco").tag(Lift.deadlift)
+            Text("Squat").tag(Lift.squat)
         }
         .pickerStyle(.segmented)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
@@ -69,7 +68,7 @@ struct ContentView: View {
 
     private var recordButton: some View {
         Button {
-            controller.isRecording ? controller.stopRecording() : controller.startRecording(lift: Lift(rawValue: lift))
+            controller.isRecording ? controller.stopRecording() : controller.startRecording(lift: lift)
         } label: {
             Text(controller.isSaving ? "Salvataggio…" : controller.isRecording ? "Stop" : "Registra")
                 .font(.title2.bold())
@@ -136,9 +135,7 @@ struct SummaryView: View {
         } header: {
             Text("Velocità media concentrica")
         } footer: {
-            if summary.lift == nil {
-                Text("Per lo squat la velocità non è ancora calcolata. Il video è salvato.")
-            } else if summary.reps.isEmpty {
+            if summary.reps.isEmpty {
                 Text(verbatim: "Nessuna ripetizione riconosciuta. Disco visibile nel \(Int(summary.visible * 100))% dei fotogrammi.")
             } else {
                 Text(verbatim: "Disco visibile nel \(Int(summary.visible * 100))% dei fotogrammi. Dati in prova.")

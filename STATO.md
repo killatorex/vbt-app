@@ -6,21 +6,21 @@ Aggiornato: 29/12/2026. Massimo 60 righe: riscrivi, non accumulare.
 App unica per iPhone 16 Pro. A fine serie mostra velocità media (MCV) per ripetizione, ROM e perdita di velocità. Il LiDAR dà la scala.
 
 ## Dove siamo
-Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca e stacco. Manca la prova su iPhone e la verifica della scala in palestra.
+Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e squat. Manca la prova su iPhone e la verifica della scala in palestra.
 
 | Parte | Stato |
 |---|---|
 | Distanza dal LiDAR | Verificata in parte. Su parete: 2,041 m a 2,00 m (+2,05%, fuori da ±1%); 2,998 m a 3,00 m (−0,07%). Una lettura per distanza, causa ignota |
 | Registrazione | Riuscita su iPhone il 29/12: 3743 fotogrammi, circa 62,5 s, 59,9 fps. Persi 5 dalla fotocamera (0,13%), tutti isolati (intervallo massimo 33,3 ms), 0 nel salvataggio. Una sola prova. La schermata non mostra il numero di build: si assume `build-6` |
 | Compilazione su GitHub | `build-7` pubblicata il 29/12: prima versione con le velocità. `build-4` e `build-5` mai pubblicate: nessun Mac libero |
-| Test dei calcoli | 29 su 29 superati (29/12) |
+| Test dei calcoli | 30 su 30 superati (29/12) |
 | Installazione sull'iPhone | Riuscita con iloader da PC Windows. Firma valida 7 giorni, fino a circa il 4/1/2027 (con `build-6` riparte da 7 giorni) |
-| Calcolo delle velocità | Nell'app per panca e stacco, non provato su iPhone. Squat: solo video e `traccia.csv` |
+| Calcolo delle velocità | Nell'app per le tre alzate, non provato su iPhone. Squat: verificato solo con dati simulati, mancano i video |
 
 ## Prossimo passo
-Prova su iPhone della prima versione che calcola le velocità (`build-7`). Chiedere all'utente:
+Prova su iPhone della prima versione che calcola le velocità (`build-8` con lo squat; se la release non esiste, `build-7` senza squat). Chiedere all'utente:
 1. Installare la nuova `VBT.ipa` con iloader, senza eliminare VBT.
-2. In palestra: scegliere Panca o Stacco, toccare il centro del disco, tenere fermo il bilanciere per 1 s dopo Registra, fare la serie, premere Stop.
+2. In palestra: scegliere l'alzata, toccare il centro del disco, tenere fermo il bilanciere per 1 s dopo Registra, fare la serie, premere Stop.
 3. Mandare la schermata dei risultati. Il numero di build è in fondo.
 
 Codice: `EdgeTracker.swift` (bordo del disco) e `RepAnalysis.swift` (ripetizioni). Sui due video di riferimento coincide con la prova in Python entro 0,006 m/s (`vbt-riferimento/prova_bordo`). **Mai provato con immagini dell'app.** Se il disco è perso la ricerca del bordo si allarga; oltre 0,1 s la ripetizione è non valida.
@@ -28,7 +28,6 @@ Codice: `EdgeTracker.swift` (bordo del disco) e `RepAnalysis.swift` (ripetizioni
 File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 
 ## In attesa dell'utente
-- Definizione di inizio concentrica per lo squat: con o senza la sosta in buca.
 - In palestra, a bilanciere fermo: schermata del cerchio giallo sul disco da 450 mm, da due distanze (circa 1 m di differenza). Misura il cerchio in pixel: è la verifica decisiva della scala.
 
 ## Processi rimasti aperti
@@ -37,7 +36,6 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 ## Dopo la prova
 - **Fase 3:** carico e RPE, storico, massimale stimato. Profondità dello squat esclusa: non ancora affidabile.
 - **Fine serie, a test conclusi:** video analizzato con scelta di salvataggio in Galleria, poi eliminazione di video originale e CSV (vedi `DECISIONI.md`).
-- Da decidere: una sola definizione di inizio concentrica per le tre alzate.
 
 ## Trappole note
 - **Tempi:** `rgb.mp4` di Stray Scanner non contiene i tempi reali. Usa `odometry.csv`; il video parte un fotogramma dopo. Effetto sulla MCV: fino a circa 1,5%. La nostra app salva i tempi reali.

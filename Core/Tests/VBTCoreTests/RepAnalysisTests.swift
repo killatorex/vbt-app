@@ -34,6 +34,16 @@ final class RepAnalysisTests: XCTestCase {
         XCTAssertEqual(reps[0].romMetres, 0.3, accuracy: 0.01)
     }
 
+    func testSquatIgnoresWalkoutAndPauseInTheHole() {
+        // Stacco dal rack di 6 cm, passi indietro, due ripetizioni con sosta, rientro nel rack.
+        let reps = track([(2, 0), (0.3, 0.2), (3, 0), (1.5, -0.4), (0.8, 0), (1.5, 0.4), (1.5, 0),
+                          (1.5, -0.4), (0.1, 0), (2, 0.3), (2, 0), (0.3, -0.2), (1, 0)]).reps(.squat)
+        XCTAssertEqual(reps.count, 2)
+        XCTAssertEqual(reps[0].mcv, 0.4, accuracy: 0.03)
+        XCTAssertEqual(reps[1].mcv, 0.3, accuracy: 0.03)
+        XCTAssertEqual(reps[0].romMetres, 0.6, accuracy: 0.01)
+    }
+
     func testMarksRepWithHiddenDisc() {
         let parts = [(2.0, 0.0), (1, 0.5), (0.5, 0), (0.5, -1), (1, 0), (1, 0.5), (1, 0)]
         XCTAssertEqual(track(parts, hidden: 2.4...2.7).reps(.deadlift).map(\.reliable), [false, true])
