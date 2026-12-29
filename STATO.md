@@ -25,7 +25,7 @@ Prova su iPhone della prima versione che calcola le velocità (`build-9`). Chied
 
 Codice: `EdgeTracker.swift` (bordo del disco) e `RepAnalysis.swift` (ripetizioni). Sui due video di riferimento coincide con la prova in Python entro 0,006 m/s (`vbt-riferimento/prova_bordo`). **Mai provato con immagini dell'app.** Se il disco è perso la ricerca del bordo si allarga; oltre 0,1 s la ripetizione è non valida.
 
-File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
+File: https://github.com/killatorex/vbt-app/releases/download/build-9/VBT.ipa
 
 ## In attesa dell'utente
 - In palestra, a bilanciere fermo: schermata del cerchio giallo sul disco da 450 mm, da due distanze (circa 1 m di differenza). Misura il cerchio in pixel: è la verifica decisiva della scala.
@@ -46,7 +46,7 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 - **Scala in panca:** il raggio misurato sul bordo è il 2% più piccolo di quello atteso dal LiDAR per 450 mm. Causa ignota: la decide la verifica in palestra.
 - **Prova del bordo:** metodo corretto sugli stessi due video. Va confermato su video nuovi, squat compreso.
 - **Runner macOS:** quelli di GitHub sono saturi da fine 2026, anche gli Intel. Un job senza passi eseguiti non indica un errore del codice: rilancialo a mano, non in automatico, perché ogni tentativo fallito invia una mail all'utente. La compilazione usa più tipi di Mac in parallelo: guarda se la release esiste, non il colore dell'esecuzione.
-- **Link dell'app:** se due compilazioni si sovrappongono, quella vecchia può uscire dopo e prendere il posto della nuova nel link (successo il 29/12 con `build-8`, corretto a mano). Controlla `releases/latest`. Da correggere in `build.yml` con la prossima modifica al codice.
+- **Link dell'app:** se due compilazioni si sovrappongono, quella vecchia può uscire dopo e prendere il posto della nuova nel link (successo il 29/12: `releases/latest` scarica `build-8`). Le chat non possono modificare le release: dai all'utente il link diretto alla build. Da correggere in `build.yml` con la prossima modifica al codice.
 - **SideStore:** richiede LocalDevVPN, tolta dall'App Store a dicembre 2026. Per ora si usa iloader via cavo, da ripetere entro 7 giorni.
 - **iloader:** l'errore -29004 è un rifiuto di Apple all'accesso, segnalato dal 20/12/2026 circa. Rimedi riferiti dagli utenti, non ufficiali: "Resetta stato anisette", poi riprovare. Installazione riuscita il 28/12 senza questo errore.
 
