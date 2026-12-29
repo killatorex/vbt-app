@@ -15,10 +15,10 @@ Fase 1 di 3: app minima installata su iPhone. Prove a casa concluse il 29/12. Ma
 | Compilazione su GitHub | `build-6` pubblicata il 28/12 (Xcode 26.6). `build-4` e `build-5` mai pubblicate: nessun Mac libero |
 | Test dei calcoli | 20 su 20 superati (28/12) |
 | Installazione sull'iPhone | Riuscita con iloader da PC Windows. Firma valida 7 giorni, fino a circa il 4/1/2027 (con `build-6` riparte da 7 giorni) |
-| Calcolo delle velocità | Non iniziato |
+| Calcolo delle velocità | Metodo provato in Python, non ancora nell'app |
 
 ## Prossimo passo
-Fase 2 approvata dall'utente il 29/12. Metodo di tracciamento proposto il 29/12: bordo del disco come nello stacco, per tutte le alzate; template mascherato solo come aggancio. Attendere l'ok prima di scrivere codice. Se una registrazione si interrompe ancora, chiedere la schermata dell'errore: mostra codici e dati.
+Fase 2 approvata dall'utente il 29/12. Prova in Python del bordo del disco riuscita il 29/12 su panca e stacco (12 varianti per video): MCV entro 0,010 m/s in panca e 0,003 m/s in stacco, disco mai perso. Codice in `vbt-riferimento/prova_bordo`. Metodo: metà inferiore del bordo, raggio ricavato dai primi fotogrammi fermi. Attendere l'ok prima di portarlo in `Core/`. Se una registrazione si interrompe ancora, chiedere la schermata dell'errore: mostra codici e dati.
 
 File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 
@@ -39,7 +39,9 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 - **Misura non plausibile accettata:** l'app ha mostrato 0,250 m con dispersione ±1152 mm e permesso di registrare. Da proporre: un limite alla dispersione.
 - **Fotogrammi in ritardo:** ARKit a volte consegna un fotogramma dopo quello successivo, senza profondità (visto 1 su 1393). `FrameClock.add` lo scarta e lo conta tra i persi dalla fotocamera: il riepilogo non distingue i due casi. Causa quasi certa dell'interruzione di `build-3`: scriverlo fa fallire il video.
 - **Focale variabile:** `fx` cambia con la messa a fuoco (circa 1336 e 1368 px in due misure del 28/12, +2,4%). Nei calcoli usa `fx` di ogni fotogramma dal CSV, non un valore fisso.
-- **Tracciamento panca:** è l'errore maggiore (circa ±4%), più della scala LiDAR (±1%).
+- **Tracciamento panca:** `track3.py` (immagine campione) sbaglia fino a circa 23 mm. Non usarlo come riferimento. La circonferenza intera non va bene: in alto spunta il disco dietro.
+- **Scala in panca:** il raggio misurato sul bordo è il 2% più piccolo di quello atteso dal LiDAR per 450 mm. Causa ignota: la decide la verifica in palestra.
+- **Prova del bordo:** metodo corretto sugli stessi due video. Va confermato su video nuovi, squat compreso.
 - **Runner macOS:** quelli di GitHub sono saturi da fine 2026, anche gli Intel. Un job senza passi eseguiti non indica un errore del codice: rilancialo a mano, non in automatico, perché ogni tentativo fallito invia una mail all'utente. La compilazione usa più tipi di Mac in parallelo: guarda se la release esiste, non il colore dell'esecuzione.
 - **SideStore:** richiede LocalDevVPN, tolta dall'App Store a dicembre 2026. Per ora si usa iloader via cavo, da ripetere entro 7 giorni.
 - **iloader:** l'errore -29004 è un rifiuto di Apple all'accesso, segnalato dal 20/12/2026 circa. Rimedi riferiti dagli utenti, non ufficiali: "Resetta stato anisette", poi riprovare. Installazione riuscita il 28/12 senza questo errore.
