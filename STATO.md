@@ -1,6 +1,6 @@
 # Stato del progetto
 
-Aggiornato: 29/12/2026. Massimo 60 righe: riscrivi, non accumulare.
+Aggiornato: 30/12/2026. Massimo 60 righe: riscrivi, non accumulare.
 
 ## Obiettivo
 App unica per iPhone 16 Pro. A fine serie mostra velocità media (MCV) per ripetizione, ROM e perdita di velocità. Il LiDAR dà la scala.
@@ -14,14 +14,13 @@ Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e s
 | Registrazione | Riuscita su iPhone il 29/12: 3743 fotogrammi, circa 62,5 s, 59,9 fps. Persi 5 dalla fotocamera (0,13%), tutti isolati (intervallo massimo 33,3 ms), 0 nel salvataggio. Una sola prova. La schermata non mostra il numero di build: si assume `build-6` |
 | Compilazione su GitHub | `build-9` pubblicata il 29/12: velocità per le tre alzate e blocco delle misure non plausibili. `build-4` e `build-5` mai pubblicate: nessun Mac libero |
 | Test dei calcoli | 31 su 31 superati (29/12) |
-| Installazione sull'iPhone | Riuscita con iloader da PC Windows. Firma valida 7 giorni, fino a circa il 4/1/2027 (con `build-6` riparte da 7 giorni) |
-| Calcolo delle velocità | Nell'app per le tre alzate, non provato su iPhone. Squat: verificato solo con dati simulati, mancano i video |
+| Installazione sull'iPhone | `build-9` installata con iloader da PC Windows il 29/12 sera. Firma valida 7 giorni, fino a circa il 5/1/2027 |
+| Calcolo delle velocità | Nell'app per le tre alzate. Prova a casa senza disco (30/12): 319 fotogrammi, 0 persi, nessuna ripetizione, come atteso. Mai provato su un disco vero. Squat: verificato solo con dati simulati |
 
 ## Prossimo passo
-Prova su iPhone della prima versione che calcola le velocità (`build-9`). Chiedere all'utente:
-1. Installare la nuova `VBT.ipa` con iloader, senza eliminare VBT.
-2. In palestra: scegliere l'alzata, toccare il centro del disco, tenere fermo il bilanciere per 1 s dopo Registra, fare la serie, premere Stop.
-3. Mandare la schermata dei risultati. Il numero di build è in fondo.
+Prova in palestra di `build-9`, già installata. Chiedere all'utente:
+1. In palestra: scegliere l'alzata, toccare il centro del disco, tenere fermo il bilanciere per 1 s dopo Registra, fare la serie, premere Stop.
+2. Mandare la schermata dei risultati. Il numero di build è in fondo.
 
 Codice: `EdgeTracker.swift` (bordo del disco) e `RepAnalysis.swift` (ripetizioni). Sui due video di riferimento coincide con la prova in Python entro 0,006 m/s (`vbt-riferimento/prova_bordo`). **Mai provato con immagini dell'app.** Se il disco è perso la ricerca del bordo si allarga; oltre 0,1 s la ripetizione è non valida.
 
