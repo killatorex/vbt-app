@@ -12,13 +12,13 @@ Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca e stacco. M
 |---|---|
 | Distanza dal LiDAR | Verificata in parte. Su parete: 2,041 m a 2,00 m (+2,05%, fuori da ±1%); 2,998 m a 3,00 m (−0,07%). Una lettura per distanza, causa ignota |
 | Registrazione | Riuscita su iPhone il 29/12: 3743 fotogrammi, circa 62,5 s, 59,9 fps. Persi 5 dalla fotocamera (0,13%), tutti isolati (intervallo massimo 33,3 ms), 0 nel salvataggio. Una sola prova. La schermata non mostra il numero di build: si assume `build-6` |
-| Compilazione su GitHub | `build-6` pubblicata il 28/12 (Xcode 26.6). `build-4` e `build-5` mai pubblicate: nessun Mac libero |
+| Compilazione su GitHub | `build-7` pubblicata il 29/12: prima versione con le velocità. `build-4` e `build-5` mai pubblicate: nessun Mac libero |
 | Test dei calcoli | 29 su 29 superati (29/12) |
 | Installazione sull'iPhone | Riuscita con iloader da PC Windows. Firma valida 7 giorni, fino a circa il 4/1/2027 (con `build-6` riparte da 7 giorni) |
 | Calcolo delle velocità | Nell'app per panca e stacco, non provato su iPhone. Squat: solo video e `traccia.csv` |
 
 ## Prossimo passo
-Prova su iPhone della prima versione che calcola le velocità (build successiva a `build-6`: controlla che la release esista). Chiedere all'utente:
+Prova su iPhone della prima versione che calcola le velocità (`build-7`). Chiedere all'utente:
 1. Installare la nuova `VBT.ipa` con iloader, senza eliminare VBT.
 2. In palestra: scegliere Panca o Stacco, toccare il centro del disco, tenere fermo il bilanciere per 1 s dopo Registra, fare la serie, premere Stop.
 3. Mandare la schermata dei risultati. Il numero di build è in fondo.
