@@ -6,30 +6,35 @@ Aggiornato: 29/12/2026. Massimo 60 righe: riscrivi, non accumulare.
 App unica per iPhone 16 Pro. A fine serie mostra velocità media (MCV) per ripetizione, ROM e perdita di velocità. Il LiDAR dà la scala.
 
 ## Dove siamo
-Fase 1 di 3: app minima installata su iPhone. Prove a casa concluse il 29/12. Manca la verifica della scala in palestra.
+Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca e stacco. Manca la prova su iPhone e la verifica della scala in palestra.
 
 | Parte | Stato |
 |---|---|
 | Distanza dal LiDAR | Verificata in parte. Su parete: 2,041 m a 2,00 m (+2,05%, fuori da ±1%); 2,998 m a 3,00 m (−0,07%). Una lettura per distanza, causa ignota |
 | Registrazione | Riuscita su iPhone il 29/12: 3743 fotogrammi, circa 62,5 s, 59,9 fps. Persi 5 dalla fotocamera (0,13%), tutti isolati (intervallo massimo 33,3 ms), 0 nel salvataggio. Una sola prova. La schermata non mostra il numero di build: si assume `build-6` |
 | Compilazione su GitHub | `build-6` pubblicata il 28/12 (Xcode 26.6). `build-4` e `build-5` mai pubblicate: nessun Mac libero |
-| Test dei calcoli | 20 su 20 superati (28/12) |
+| Test dei calcoli | 29 su 29 superati (29/12) |
 | Installazione sull'iPhone | Riuscita con iloader da PC Windows. Firma valida 7 giorni, fino a circa il 4/1/2027 (con `build-6` riparte da 7 giorni) |
-| Calcolo delle velocità | Metodo provato in Python, non ancora nell'app |
+| Calcolo delle velocità | Nell'app per panca e stacco, non provato su iPhone. Squat: solo video e `traccia.csv` |
 
 ## Prossimo passo
-Fase 2 approvata dall'utente il 29/12. Prova in Python del bordo del disco riuscita il 29/12 su panca e stacco (12 varianti per video): MCV entro 0,010 m/s in panca e 0,003 m/s in stacco, disco mai perso. Codice in `vbt-riferimento/prova_bordo`. Metodo: metà inferiore del bordo, raggio ricavato dai primi fotogrammi fermi. Attendere l'ok prima di portarlo in `Core/`. Se una registrazione si interrompe ancora, chiedere la schermata dell'errore: mostra codici e dati.
+Prova su iPhone della prima versione che calcola le velocità (build successiva a `build-6`: controlla che la release esista). Chiedere all'utente:
+1. Installare la nuova `VBT.ipa` con iloader, senza eliminare VBT.
+2. In palestra: scegliere Panca o Stacco, toccare il centro del disco, tenere fermo il bilanciere per 1 s dopo Registra, fare la serie, premere Stop.
+3. Mandare la schermata dei risultati. Il numero di build è in fondo.
+
+Codice: `EdgeTracker.swift` (bordo del disco) e `RepAnalysis.swift` (ripetizioni). Sui due video di riferimento coincide con la prova in Python entro 0,006 m/s (`vbt-riferimento/prova_bordo`). **Mai provato con immagini dell'app.** Se il disco è perso la ricerca del bordo si allarga; oltre 0,1 s la ripetizione è non valida.
 
 File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 
 ## In attesa dell'utente
+- Definizione di inizio concentrica per lo squat: con o senza la sosta in buca.
 - In palestra, a bilanciere fermo: schermata del cerchio giallo sul disco da 450 mm, da due distanze (circa 1 m di differenza). Misura il cerchio in pixel: è la verifica decisiva della scala.
 
 ## Processi rimasti aperti
 - Nessuno. La prova su Mac con due fotogrammi scambiati (run 52355070253) è fermata il 28/12: 8 tentativi senza Mac libero, ognuno con una mail di errore all'utente. Non rilanciarla in automatico. La registrazione di 62,5 s del 29/12 è riuscita. Se una registrazione si interrompe ancora, il codice della prova è nella cronologia del ramo `claude/intelligent-ride-q0g0wq`.
 
 ## Dopo la prova
-- **Fase 2:** tracciamento del disco robusto, poi MCV, ROM e perdita di velocità. Prima in confronto con gli script Python di riferimento.
 - **Fase 3:** carico e RPE, storico, massimale stimato. Profondità dello squat esclusa: non ancora affidabile.
 - **Fine serie, a test conclusi:** video analizzato con scelta di salvataggio in Galleria, poi eliminazione di video originale e CSV (vedi `DECISIONI.md`).
 - Da decidere: una sola definizione di inizio concentrica per le tre alzate.
@@ -50,7 +55,5 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 Script Python di riferimento, misure e video: 3 zip dell'utente (`VBT_parte1_base`, `VBT_parte2_video_panca`, `VBT_parte3_video_stacco`). Non caricarli qui.
 
 - Sono in `killatorex/vbt-riferimento` (privato), caricati e verificati il 29/12. Collegalo con `add_repo`. Non chiedere più i file all'utente.
-- `verifica.py` richiede tutti e 3 gli zip.
 - `verifica.py` ripete i calcoli correttamente (24/12 e 29/12, Linux).
 - In `requirements.txt` la versione di OpenCV è errata: installa `opencv-contrib-python-headless==5.1.0.95`. Il file non è ancora corretto.
-- `HANDOVER.md` nello zip precede questa app: per lo stato vale questo file.

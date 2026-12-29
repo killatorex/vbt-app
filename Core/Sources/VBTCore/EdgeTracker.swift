@@ -1,0 +1,261 @@
+import Foundation
+
+/// Immagine in scala di grigi, valida solo durante la chiamata che la riceve.
+public struct Luma {
+    let base: UnsafePointer<UInt8>
+    let width: Int
+    let height: Int
+    let bytesPerRow: Int
+
+    public init(base: UnsafePointer<UInt8>, width: Int, height: Int, bytesPerRow: Int) {
+        self.base = base
+        self.width = width
+        self.height = height
+        self.bytesPerRow = bytesPerRow
+    }
+}
+
+/// Posizione del disco in un fotogramma, in pixel dell'immagine.
+public struct DiscFix: Equatable {
+    public let x: Double
+    public let y: Double
+    /// Parte dell'arco cercato in cui il bordo coincide con il cerchio, da 0 a 1.
+    public let arc: Double
+
+    public var found: Bool { arc >= EdgeTracker.minimumArc }
+}
+
+/// Segue il bordo esterno del disco, solo nella metà inferiore: in alto può spuntare il disco dietro.
+/// Il raggio viene misurato nei primi fotogrammi, a bilanciere fermo, e poi segue la lunghezza focale.
+public struct EdgeTracker {
+    public static let minimumArc = 0.25
+    static let calibrationFrames = 20
+
+    /// Raggio diviso per la lunghezza focale.
+    private var radiusPerFx: Double
+    private let expectedPerFx: Double
+    private var samples: [Double] = []
+    private var seen = 0
+    private var lost = 0
+    private var x: Double
+    private var y: Double
+    private var vx = 0.0
+    private var vy = 0.0
+    private let cosines: [Double]
+    private let sines: [Double]
+
+    /// - Parameter down: direzione del basso nell'immagine, in radianti. 0 = verso destra, cioè il sensore dell'iPhone in verticale.
+    public init(x: Double, y: Double, radius: Double, fx: Double, down: Double = 0) {
+        self.x = x
+        self.y = y
+        expectedPerFx = radius / fx
+        radiusPerFx = expectedPerFx
+        let angles = stride(from: -105.0, through: 105, by: 2).map { down + $0 * .pi / 180 }
+        cosines = angles.map { cos($0) }
+        sines = angles.map { sin($0) }
+    }
+
+    public func radius(fx: Double) -> Double { radiusPerFx * fx }
+
+    public mutating func add(_ image: Luma, fx: Double) -> DiscFix {
+        let radius = radiusPerFx * fx
+        let first = seen == 0
+        seen += 1
+        // Il tocco può essere impreciso; se il disco è perso la ricerca si allarga.
+        let reach = first ? 0.35 * radius : max(6, min(0.5, 0.1 * Double(1 + lost / 5)) * radius)
+        let px = x + vx, py = y + vy
+        let margin = reach + abs(vx) + abs(vy) + 20
+        guard let patch = Patch(image, x: px, y: py, half: radius + margin) else { return miss() }
+
+        var start = coarse(patch, x: px, y: py, radius: radius, reach: reach, step: max(2, radius / 32))
+        // Quando il disco tocca terra si ferma di colpo: prova anche la posizione precedente.
+        if vx * vx + vy * vy > 16 {
+            let still = coarse(patch, x: x, y: y, radius: radius, reach: reach, step: max(2, radius / 32))
+            if still.score > start.score { start = still }
+        }
+        let calibrating = samples.count < Self.calibrationFrames && seen <= 3 * Self.calibrationFrames
+        guard let fit = refine(patch, x: start.x, y: start.y, radius: radius, freeRadius: calibrating) else { return miss() }
+        guard fit.arc >= Self.minimumArc else { return miss() }
+
+        if calibrating {
+            samples.append(fit.radius / fx)
+            if samples.count == Self.calibrationFrames {
+                let median = samples.sorted()[samples.count / 2]
+                // Oltre il 4% non è un errore di misura: resta il raggio atteso dal LiDAR.
+                if abs(median / expectedPerFx - 1) <= 0.04 { radiusPerFx = median }
+            }
+        }
+        if !first && lost == 0 {
+            let limit = 0.3 * radius
+            vx = min(max(fit.x - x, -limit), limit)
+            vy = min(max(fit.y - y, -limit), limit)
+        }
+        lost = 0
+        x = fit.x
+        y = fit.y
+        return DiscFix(x: x, y: y, arc: fit.arc)
+    }
+
+    private mutating func miss() -> DiscFix {
+        lost += 1
+        vx = 0
+        vy = 0
+        return DiscFix(x: x, y: y, arc: 0)
+    }
+
+    /// Posizione con il maggior contrasto tra fuori e dentro il bordo. Il contrasto è limitato:
+    /// poche zone molto chiare non devono prevalere.
+    private func coarse(_ patch: Patch, x: Double, y: Double, radius: Double, reach: Double,
+                        step: Double) -> (x: Double, y: Double, score: Double) {
+        var best = (x: x, y: y, score: -Double.infinity)
+        let steps = Int((reach / step).rounded(.up))
+        for i in -steps...steps {
+            for j in -steps...steps {
+                let cx = x + Double(i) * step, cy = y + Double(j) * step
+                var sum = 0.0
+                for a in cosines.indices {
+                    let outside = patch.value(cx + (radius + 2) * cosines[a], cy + (radius + 2) * sines[a])
+                    let inside = patch.value(cx + (radius - 2) * cosines[a], cy + (radius - 2) * sines[a])
+                    sum += min(max(outside - inside, -5), 25)
+                }
+                let score = sum / Double(cosines.count) - 0.02 * hypot(cx - x, cy - y)
+                if score > best.score { best = (cx, cy, score) }
+            }
+        }
+        return best
+    }
+
+    /// Minimi quadrati pesati: i punti lontani dal cerchio contano poco.
+    private func refine(_ patch: Patch, x: Double, y: Double, radius: Double,
+                        freeRadius: Bool) -> (x: Double, y: Double, radius: Double, arc: Double)? {
+        let window = 6.0, spacing = 0.5
+        let count = Int(2 * window / spacing) + 1
+        var cx = x, cy = y, r = radius
+        var profile = [Double](repeating: 0, count: count)
+        var arc = 0.0
+        for _ in 0..<(freeRadius ? 20 : 8) {
+            var normal = [Double](repeating: 0, count: 9)
+            var right = [0.0, 0.0, 0.0]
+            var edges: [(angle: Int, error: Double)] = []
+            for a in cosines.indices {
+                for k in 0..<count {
+                    let distance = r - window + Double(k) * spacing
+                    profile[k] = patch.value(cx + distance * cosines[a], cy + distance * sines[a])
+                }
+                // Le differenze centrali escludono gli estremi della finestra.
+                func slope(_ k: Int) -> Double {
+                    if k == 0 { return (profile[1] - profile[0]) / spacing }
+                    if k == count - 1 { return (profile[k] - profile[k - 1]) / spacing }
+                    return (profile[k + 1] - profile[k - 1]) / (2 * spacing)
+                }
+                var top = 0, steepest = -Double.infinity
+                for k in 0..<count where slope(k) > steepest { top = k; steepest = slope(k) }
+                guard steepest > 1, top > 0, top < count - 1 else { continue }
+                let before = slope(top - 1), after = slope(top + 1)
+                let bend = before - 2 * steepest + after
+                let shift = abs(bend) > 1e-6 ? 0.5 * spacing * (before - after) / bend : 0
+                let error = -window + Double(top) * spacing + shift
+                edges.append((a, error))
+                let weight = 1 / (1 + (error / 1.5) * (error / 1.5))
+                let row = [cosines[a], sines[a], 1.0]
+                for m in 0..<3 {
+                    right[m] += weight * weight * row[m] * error
+                    for n in 0..<3 { normal[3 * m + n] += weight * weight * row[m] * row[n] }
+                }
+            }
+            guard edges.count >= 8 else { return nil }
+            if !freeRadius { normal[2] = 0; normal[5] = 0; normal[6] = 0; normal[7] = 0; normal[8] = 1; right[2] = 0 }
+            guard let move = solve3(normal, right) else { return nil }
+            let dx = min(max(move[0], -4), 4), dy = min(max(move[1], -4), 4), dr = min(max(move[2], -2), 2)
+            cx += dx
+            cy += dy
+            r += dr
+            let close = edges.filter { abs($0.error - move[0] * cosines[$0.angle] - move[1] * sines[$0.angle] - move[2]) < 1.5 }
+            arc = Double(close.count) / Double(cosines.count)
+            if hypot(dx, dy) < 0.01 && abs(dr) < 0.01 { break }
+        }
+        return (cx, cy, r, arc)
+    }
+}
+
+private func solve3(_ m: [Double], _ b: [Double]) -> [Double]? {
+    func det(_ m: [Double]) -> Double {
+        m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6])
+    }
+    let d = det(m)
+    guard abs(d) > 1e-9 else { return nil }
+    return (0..<3).map { column in
+        var c = m
+        for row in 0..<3 { c[3 * row + column] = b[row] }
+        return det(c) / d
+    }
+}
+
+/// Ritaglio dell'immagine attorno al disco, sfocato per ridurre il rumore.
+private struct Patch {
+    private let left: Int
+    private let top: Int
+    private let width: Int
+    private let height: Int
+    private let pixels: [Float]
+
+    init?(_ image: Luma, x: Double, y: Double, half: Double) {
+        guard x.isFinite, y.isFinite, half.isFinite else { return nil }
+        let x0 = max(0, Int(x - half)), x1 = min(image.width, Int(x + half) + 1)
+        let y0 = max(0, Int(y - half)), y1 = min(image.height, Int(y + half) + 1)
+        guard x1 - x0 > 8, y1 - y0 > 8 else { return nil }
+        left = x0
+        top = y0
+        let w = x1 - x0, h = y1 - y0
+        width = w
+        height = h
+        // Gaussiana con sigma 1 px.
+        let k0: Float = 0.39905, k1: Float = 0.24204, k2: Float = 0.05401, k3: Float = 0.00443
+        var rows = [Float](repeating: 0, count: w * h)
+        var result = [Float](repeating: 0, count: w * h)
+        rows.withUnsafeMutableBufferPointer { rows in
+            result.withUnsafeMutableBufferPointer { out in
+                for j in 0..<h {
+                    let line = image.base + (y0 + j) * image.bytesPerRow + x0
+                    let target = rows.baseAddress! + j * w
+                    func at(_ i: Int) -> Float { Float(line[min(max(i, 0), w - 1)]) }
+                    func sum(_ i: Int) -> Float {
+                        k0 * at(i) + k1 * (at(i - 1) + at(i + 1)) + k2 * (at(i - 2) + at(i + 2)) + k3 * (at(i - 3) + at(i + 3))
+                    }
+                    for i in 0..<3 { target[i] = sum(i); target[w - 1 - i] = sum(w - 1 - i) }
+                    for i in 3..<(w - 3) {
+                        let a = Float(line[i - 1]) + Float(line[i + 1])
+                        let b = Float(line[i - 2]) + Float(line[i + 2])
+                        let c = Float(line[i - 3]) + Float(line[i + 3])
+                        target[i] = k0 * Float(line[i]) + k1 * a + k2 * b + k3 * c
+                    }
+                }
+                for j in 0..<h {
+                    func line(_ d: Int) -> UnsafeMutablePointer<Float> { rows.baseAddress! + min(max(j + d, 0), h - 1) * w }
+                    let m0 = line(0), a1 = line(-1), b1 = line(1), a2 = line(-2), b2 = line(2), a3 = line(-3), b3 = line(3)
+                    let target = out.baseAddress! + j * w
+                    for i in 0..<w {
+                        let a = a1[i] + b1[i], b = a2[i] + b2[i], c = a3[i] + b3[i]
+                        target[i] = k0 * m0[i] + k1 * a + k2 * b + k3 * c
+                    }
+                }
+            }
+        }
+        pixels = result
+    }
+
+    /// Interpolazione bilineare; fuori dal ritaglio ripete il bordo.
+    @inline(__always)
+    func value(_ x: Double, _ y: Double) -> Double {
+        let u = min(max(x - Double(left), 0), Double(width) - 1.001)
+        let v = min(max(y - Double(top), 0), Double(height) - 1.001)
+        let i = Int(u), j = Int(v)
+        let fu = Float(u - Double(i)), fv = Float(v - Double(j))
+        return pixels.withUnsafeBufferPointer { p in
+            let k = j * width + i
+            let upper = p[k] + (p[k + 1] - p[k]) * fu
+            let lower = p[k + width] + (p[k + width + 1] - p[k + width]) * fu
+            return Double(upper + (lower - upper) * fv)
+        }
+    }
+}

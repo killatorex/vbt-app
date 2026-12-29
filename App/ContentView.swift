@@ -1,8 +1,11 @@
 import SwiftUI
+import VBTCore
 
 struct ContentView: View {
     @StateObject private var controller = CaptureController()
     @Environment(\.scenePhase) private var scenePhase
+    /// "squat" salva il video ma non calcola ancora le velocità.
+    @AppStorage("alzata") private var lift = Lift.bench.rawValue
 
     var body: some View {
         ZStack {
@@ -11,6 +14,7 @@ struct ContentView: View {
             VStack {
                 readings
                 Spacer()
+                liftPicker
                 recordButton
             }
             .padding()
@@ -52,9 +56,20 @@ struct ContentView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
     }
 
+    private var liftPicker: some View {
+        Picker("Alzata", selection: $lift) {
+            Text("Panca").tag(Lift.bench.rawValue)
+            Text("Stacco").tag(Lift.deadlift.rawValue)
+            Text("Squat").tag("squat")
+        }
+        .pickerStyle(.segmented)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
+        .disabled(controller.isRecording || controller.isSaving)
+    }
+
     private var recordButton: some View {
         Button {
-            controller.isRecording ? controller.stopRecording() : controller.startRecording()
+            controller.isRecording ? controller.stopRecording() : controller.startRecording(lift: Lift(rawValue: lift))
         } label: {
             Text(controller.isSaving ? "Salvataggio…" : controller.isRecording ? "Stop" : "Registra")
                 .font(.title2.bold())
@@ -73,6 +88,7 @@ struct SummaryView: View {
     var body: some View {
         NavigationStack {
             List {
+                results
                 Section("LiDAR") {
                     LabeledContent("Distanza del disco", value: summary.disc.map { String(format: "%.3f m", $0.distanceMM / 1000) } ?? "nessuna misura")
                     LabeledContent("Scala", value: summary.scale.map { String(format: "%.3f mm/px", $0) } ?? "nessuna misura")
@@ -87,12 +103,46 @@ struct SummaryView: View {
                 }
                 Section {
                     LabeledContent("Cartella", value: summary.folder)
+                    LabeledContent("Versione", value: "build-\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?")")
                 } footer: {
                     Text("In File › Sul mio iPhone › VBT.")
                 }
             }
             .navigationTitle("Serie salvata")
             .toolbar { Button("Fine") { dismiss() } }
+        }
+    }
+
+    private var results: some View {
+        Section {
+            ForEach(Array(summary.reps.enumerated()), id: \.offset) { index, rep in
+                LabeledContent {
+                    VStack(alignment: .trailing) {
+                        if rep.reliable {
+                            Text(String(format: "%.2f m/s", rep.mcv)).font(.title2.bold()).foregroundStyle(.primary)
+                            Text(String(format: "ROM %.2f m", rep.romMetres))
+                        } else {
+                            Text("Non valida: disco coperto").foregroundStyle(.red)
+                        }
+                    }
+                    .monospacedDigit()
+                } label: {
+                    Text("Rep \(index + 1)").font(.title3)
+                }
+            }
+            if let loss = velocityLoss(summary.reps), summary.reps.allSatisfy(\.reliable) {
+                LabeledContent("Perdita di velocità", value: String(format: "%.0f%%", loss)).font(.headline)
+            }
+        } header: {
+            Text("Velocità media concentrica")
+        } footer: {
+            if summary.lift == nil {
+                Text("Per lo squat la velocità non è ancora calcolata. Il video è salvato.")
+            } else if summary.reps.isEmpty {
+                Text(verbatim: "Nessuna ripetizione riconosciuta. Disco visibile nel \(Int(summary.visible * 100))% dei fotogrammi.")
+            } else {
+                Text(verbatim: "Disco visibile nel \(Int(summary.visible * 100))% dei fotogrammi. Dati in prova.")
+            }
         }
     }
 }

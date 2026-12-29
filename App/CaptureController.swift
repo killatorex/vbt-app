@@ -20,6 +20,11 @@ struct SetSummary: Identifiable {
     let resolution: String
     let disc: DiscReading?
     let scale: Double?
+    /// nil = squat: la definizione di concentrica non è ancora decisa.
+    let lift: Lift?
+    let reps: [Rep]
+    /// Parte dei fotogrammi in cui il disco è stato visto, da 0 a 1.
+    let visible: Double
 }
 
 /// Riceve i fotogrammi da ARKit, misura il disco e registra la serie.
@@ -45,6 +50,11 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
     /// Misura con il bilanciere fermo, presa alla pressione di Registra: poi il disco lascia il punto toccato.
     private var startDisc: DiscReading?
     private var startScale: Double?
+    private var lift: Lift?
+    private var tracker: EdgeTracker?
+    private var trackRows: [String] = []
+    private var visibleFrames = 0
+    private var heights = HeightTrack()
     private var nominalFPS = 60
     private var resolution = CGSize.zero
 
@@ -87,7 +97,8 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         }
     }
 
-    func startRecording() {
+    /// - Parameter lift: alzata da calcolare; nil salva solo video e traccia.
+    func startRecording(lift: Lift?) {
         guard !isRecording, !isSaving else { return }
         isRecording = true
         queue.async {
@@ -96,6 +107,11 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
                 self.startScale = self.latestScale
                 self.recorder = try SetRecorder(size: self.resolution)
                 self.recordingClock = FrameClock(nominalFPS: Double(self.nominalFPS))
+                self.lift = lift
+                self.tracker = nil
+                self.trackRows = []
+                self.visibleFrames = 0
+                self.heights = HeightTrack()
             } catch {
                 self.fail(error)
             }
@@ -107,6 +123,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
             guard let recorder = self.recorder else { return }
             self.recorder = nil
             let clock = self.recordingClock
+            recorder.writeTrack(self.trackRows)
             let summary = SetSummary(
                 folder: recorder.folder.lastPathComponent,
                 written: recorder.written,
@@ -118,7 +135,10 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
                 nominalFPS: self.nominalFPS,
                 resolution: "\(Int(self.resolution.width)) × \(Int(self.resolution.height))",
                 disc: self.startDisc,
-                scale: self.startScale)
+                scale: self.startScale,
+                lift: self.lift,
+                reps: self.lift.map { self.heights.reps($0) } ?? [],
+                visible: self.trackRows.isEmpty ? 0 : Double(self.visibleFrames) / Double(self.trackRows.count))
             DispatchQueue.main.async {
                 self.isRecording = false
                 self.isSaving = true
@@ -167,6 +187,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         if let recorder, recordingClock.add(frame.timestamp) {
             do {
                 try recorder.append(frame, disc: disc)
+                follow(frame)
             } catch {
                 fail(error)
             }
@@ -200,6 +221,30 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         discRadiusOnScreen(distanceMM: disc.distanceMM, fx: fx,
                            imageWidth: resolution.height, imageHeight: resolution.width,
                            viewWidth: viewSize.width, viewHeight: viewSize.height)
+    }
+
+    /// Posizione del disco nel fotogramma. Il sensore è orizzontale: il basso della scena è verso destra.
+    private func follow(_ frame: ARFrame) {
+        guard let target, let startDisc else { return }
+        let k = frame.camera.intrinsics
+        let fx = Double(k[0][0]), cx = Double(k[2][0])
+        if tracker == nil {
+            tracker = EdgeTracker(x: target.x * resolution.width, y: target.y * resolution.height,
+                                  radius: 225 / startDisc.distanceMM * fx, fx: fx)
+        }
+        let buffer = frame.capturedImage
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        // Il primo piano contiene la luminosità.
+        guard let base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else { return }
+        let luma = Luma(base: base.assumingMemoryBound(to: UInt8.self),
+                        width: CVPixelBufferGetWidthOfPlane(buffer, 0), height: CVPixelBufferGetHeightOfPlane(buffer, 0),
+                        bytesPerRow: CVPixelBufferGetBytesPerRowOfPlane(buffer, 0))
+        guard let fix = tracker?.add(luma, fx: fx) else { return }
+        let height = -(fix.x - cx) * startDisc.distanceMM / fx
+        heights.add(time: frame.timestamp, heightMM: fix.found ? height : nil)
+        if fix.found { visibleFrames += 1 }
+        trackRows.append(String(format: "%.6f,%.3f,%.3f,%.3f,%.2f", frame.timestamp, fix.x, fix.y, fix.arc, height))
     }
 
     private func measure(_ frame: ARFrame) -> DiscReading? {
