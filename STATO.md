@@ -6,31 +6,33 @@ Aggiornato: 30/12/2026. Massimo 60 righe: riscrivi, non accumulare.
 App unica per iPhone 16 Pro. A fine serie mostra velocità media (MCV) per ripetizione, ROM e perdita di velocità. Il LiDAR dà la scala.
 
 ## Dove siamo
-Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e squat. Manca la prova su iPhone e la verifica della scala in palestra.
+Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e squat. Manca la prova in palestra, su un disco vero.
 
 | Parte | Stato |
 |---|---|
 | Distanza dal LiDAR | Verificata in parte. Su parete: 2,041 m a 2,00 m (+2,05%, fuori da ±1%); 2,998 m a 3,00 m (−0,07%). Una lettura per distanza, causa ignota |
-| Registrazione | Riuscita su iPhone il 29/12: 3743 fotogrammi, circa 62,5 s, 59,9 fps. Persi 5 dalla fotocamera (0,13%), tutti isolati (intervallo massimo 33,3 ms), 0 nel salvataggio. Una sola prova. La schermata non mostra il numero di build: si assume `build-6` |
+| Registrazione | Riuscita su iPhone il 29/12: 3743 fotogrammi, circa 62,5 s, 59,9 fps. Persi 5 dalla fotocamera (0,13%), tutti isolati (intervallo massimo 33,3 ms), 0 nel salvataggio. Una sola prova. Con `build-9`: 319 fotogrammi, 0 persi |
 | Compilazione su GitHub | `build-9` pubblicata il 29/12: velocità per le tre alzate e blocco delle misure non plausibili. `build-4` e `build-5` mai pubblicate: nessun Mac libero |
-| Test dei calcoli | 31 su 31 superati (29/12) |
+| Test dei calcoli | 31 su 31 superati (30/12) |
 | Installazione sull'iPhone | `build-9` installata con iloader da PC Windows il 29/12 sera. Firma valida 7 giorni, fino a circa il 5/1/2027 |
 | Calcolo delle velocità | Nell'app per le tre alzate. Prova a casa senza disco (30/12): 319 fotogrammi, 0 persi, nessuna ripetizione, come atteso. Mai provato su un disco vero. Squat: verificato solo con dati simulati |
 
 ## Prossimo passo
-Prova in palestra di `build-9`, già installata. Chiedere all'utente:
-1. In palestra: scegliere l'alzata, toccare il centro del disco, tenere fermo il bilanciere per 1 s dopo Registra, fare la serie, premere Stop.
-2. Mandare la schermata dei risultati. Il numero di build è in fondo.
+Attendere le schermate dell'allenamento con `build-9`, già installata. L'utente ha già le istruzioni: non ripeterle, se non le chiede. All'arrivo controllare, in quest'ordine:
+1. Cerchio giallo sul bordo del disco: dà la verifica della scala.
+2. "Disco visibile" vicino al 100% e numero di ripetizioni corretto.
+3. MCV e ROM plausibili. Se qualcosa non torna, chiedere video, `fotogrammi.csv` e `traccia.csv` di quella serie (File › Sul mio iPhone › VBT) e salvarli in `vbt-riferimento`.
 
-Codice: `EdgeTracker.swift` (bordo del disco) e `RepAnalysis.swift` (ripetizioni). Sui due video di riferimento coincide con la prova in Python entro 0,006 m/s (`vbt-riferimento/prova_bordo`). **Mai provato con immagini dell'app.** Se il disco è perso la ricerca del bordo si allarga; oltre 0,1 s la ripetizione è non valida.
+Codice: `EdgeTracker.swift` (bordo del disco) e `RepAnalysis.swift` (ripetizioni). Sui due video di riferimento coincide con la prova in Python entro 0,007 m/s (`vbt-riferimento/prova_bordo` e `confronto_app`). **Mai provato su un disco ripreso dall'app.** Se il disco è perso la ricerca del bordo si allarga; oltre 0,1 s la ripetizione è non valida.
 
-File: https://github.com/killatorex/vbt-app/releases/download/build-9/VBT.ipa
+Se la firma è scaduta, reinstallare con iloader: https://github.com/killatorex/vbt-app/releases/download/build-9/VBT.ipa
 
 ## In attesa dell'utente
-- In palestra, a bilanciere fermo: schermata del cerchio giallo sul disco da 450 mm, da due distanze (circa 1 m di differenza). Misura il cerchio in pixel: è la verifica decisiva della scala.
+- Schermata dei risultati di una serie, con il numero di build in fondo.
+- A bilanciere fermo: schermata del cerchio giallo sul disco da 450 mm, da due distanze (circa 1 m di differenza). È la verifica decisiva della scala.
 
 ## Processi rimasti aperti
-- Nessuno. La prova su Mac con due fotogrammi scambiati (run 52355070253) è fermata il 28/12: 8 tentativi senza Mac libero, ognuno con una mail di errore all'utente. Non rilanciarla in automatico. La registrazione di 62,5 s del 29/12 è riuscita. Se una registrazione si interrompe ancora, il codice della prova è nella cronologia del ramo `claude/intelligent-ride-q0g0wq`.
+- Nessuno. Il codice della vecchia prova su Mac (due fotogrammi scambiati) è nella cronologia del ramo `claude/intelligent-ride-q0g0wq`: serve solo se una registrazione si interrompe ancora. Non rilanciarla in automatico.
 
 ## Dopo la prova
 - **Fase 3:** carico e RPE, storico, massimale stimato. Profondità dello squat esclusa: non ancora affidabile.
