@@ -12,6 +12,7 @@
 - `STATO.md` si riscrive, non si allunga: massimo 60 righe. La cronologia sta in Git.
 - Una decisione dell'utente va in `DECISIONI.md`: una riga, con data e motivo.
 - `STATO.md` e `DECISIONI.md` devono arrivare su `main`, altrimenti la chat successiva non li vede. L'utente ha scelto questo metodo. Se il push su `main` è rifiutato, carica un ramo e scrivi il suo nome all'utente.
+- Una chat nuova non vede gli allegati delle precedenti. Salva subito i file che l'utente allega e che servono ancora nel repository privato `killatorex/vbt-riferimento`, mai qui. Se ti serve un file, collega prima quel repository con `add_repo`; chiedilo all'utente solo se lì manca.
 - Quando l'utente scrive `/handover`, o dice che vuole chiudere, usa la skill `handover`.
 
 ## Regole del progetto

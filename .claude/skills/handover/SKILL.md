@@ -13,6 +13,7 @@ description: Chiude la chat in modo sicuro, aggiornando STATO.md e caricando tut
    - Il prossimo passo deve essere uno solo ed eseguibile da chi non ha letto questa chat.
    - Riporta le attività in attesa dell'utente e i processi che finiscono con questa chat.
 4. Aggiungi a `DECISIONI.md` le decisioni nuove dell'utente.
+   Controlla gli allegati di questa chat: quelli che servono ancora devono essere in `killatorex/vbt-riferimento` (privato). Se uno manca, caricalo o scrivi in `STATO.md` che la chat successiva dovrà richiederlo, e dillo all'utente.
 5. Controlla che non ci siano nomi, carichi, massimali o altri dati personali: il repository è pubblico.
 6. Fai commit e push su `main`. Se cambi solo documenti, la compilazione non parte.
    Se il codice non è pronto per `main`, caricalo su un ramo e scrivi il nome del ramo in `STATO.md`.

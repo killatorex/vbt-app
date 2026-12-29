@@ -18,13 +18,12 @@ Fase 1 di 3: app minima installata su iPhone. Prove a casa concluse il 29/12. Ma
 | Calcolo delle velocità | Non iniziato |
 
 ## Prossimo passo
-Fase 2 approvata dall'utente il 29/12. Bloccata: servono script e video di riferimento (vedi "Dati fuori da questo repository"). Poi proporre il metodo e attendere l'ok. Se una registrazione si interrompe ancora, chiedere la schermata dell'errore: mostra codici e dati.
+Fase 2 approvata dall'utente il 29/12. Script e video sono nella chat del 29/12: `verifica.py` ripete i valori attesi di panca e stacco. Leggere gli script di tracciamento, proporre il metodo per l'app e attendere l'ok. Se una registrazione si interrompe ancora, chiedere la schermata dell'errore: mostra codici e dati.
 
 File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 
 ## In attesa dell'utente
 - In palestra, a bilanciere fermo: schermata del cerchio giallo sul disco da 450 mm, da due distanze (circa 1 m di differenza). Misura il cerchio in pixel: è la verifica decisiva della scala.
-- Scelta sul repository privato per script e video di riferimento.
 
 ## Processi rimasti aperti
 - Nessuno. La prova su Mac con due fotogrammi scambiati (run 52355070253) è fermata il 28/12: 8 tentativi senza Mac libero, ognuno con una mail di errore all'utente. Non rilanciarla in automatico. La registrazione di 62,5 s del 29/12 è riuscita. Se una registrazione si interrompe ancora, il codice della prova è nella cronologia del ramo `claude/intelligent-ride-q0g0wq`.
@@ -46,11 +45,11 @@ File: https://github.com/killatorex/vbt-app/releases/latest/download/VBT.ipa
 - **iloader:** l'errore -29004 è un rifiuto di Apple all'accesso, segnalato dal 20/12/2026 circa. Rimedi riferiti dagli utenti, non ufficiali: "Resetta stato anisette", poi riprovare. Installazione riuscita il 28/12 senza questo errore.
 
 ## Dati fuori da questo repository
-Script Python di riferimento, misure e riepilogo sono in 3 zip dell'utente: `VBT_parte1_base`, `VBT_parte2_video_panca`, `VBT_parte3_video_stacco`. Chiedili solo se servono. Non caricarli qui.
-- **Una chat nuova non vede gli allegati delle chat precedenti.** I 3 zip sono stati allegati il 24/12 nella chat "VBT app iPhone con LiDAR". Prima di richiederli, leggi la cronologia di quella chat: contiene il testo completo di `HANDOVER.md`, `verifica.py`, `bench.py` (calcolo delle ripetizioni in panca) e `depth_scale.py`.
-- Non sono in quella cronologia: `track3.py`, `metriche.py`, `track_red.py`, `track_cerchio.py`, `scala_disco.py`, le tracce CSV e i video.
-- `verifica.py` richiede tutti e 3 gli zip: i video originali sono nelle parti 2 e 3.
+Script Python di riferimento, misure e video: 3 zip dell'utente (`VBT_parte1_base`, `VBT_parte2_video_panca`, `VBT_parte3_video_stacco`). Non caricarli qui.
 
-- `verifica.py` ripete i calcoli correttamente (24/12, Linux).
+- Destinazione: `killatorex/vbt-riferimento` (privato), creato il 29/12. **Ancora vuoto: caricamento da completare.** Controlla lì prima di chiedere file all'utente.
+- Se è ancora vuoto: gli zip sono allegati nella chat "Continua" del 29/12. Il testo di `HANDOVER.md`, `verifica.py`, `bench.py` e `depth_scale.py` è anche nella cronologia della chat "VBT app iPhone con LiDAR" del 24/12.
+- `verifica.py` richiede tutti e 3 gli zip.
+- `verifica.py` ripete i calcoli correttamente (24/12 e 29/12, Linux).
 - In `requirements.txt` la versione di OpenCV è errata: installa `opencv-contrib-python-headless==5.1.0.95`. Il file non è ancora corretto.
 - `HANDOVER.md` nello zip precede questa app: per lo stato vale questo file.
