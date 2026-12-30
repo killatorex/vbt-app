@@ -101,10 +101,10 @@ private func fromFloor(_ h: [Double], _ v: [Double], rate: Double) -> [Segment] 
     return segments
 }
 
-/// Perdita di velocità tra la prima e l'ultima ripetizione, in percento.
+/// Perdita di velocità tra la ripetizione più veloce e l'ultima, in percento.
 public func velocityLoss(_ reps: [Rep]) -> Double? {
-    guard reps.count > 1, let first = reps.first, let last = reps.last else { return nil }
-    return (1 - last.mcv / first.mcv) * 100
+    guard reps.count > 1, let last = reps.last, let fastest = reps.map(\.mcv).max() else { return nil }
+    return (1 - last.mcv / fastest) * 100
 }
 
 func medianFilter(_ x: [Double], window: Int) -> [Double] {

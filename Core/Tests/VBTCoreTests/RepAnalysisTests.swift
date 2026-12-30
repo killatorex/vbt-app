@@ -57,6 +57,16 @@ final class RepAnalysisTests: XCTestCase {
         XCTAssertNil(velocityLoss([]))
     }
 
+    func testVelocityLossStartsFromFastestRep() {
+        func reps(_ speeds: [Double]) -> [Rep] {
+            speeds.map { Rep(start: 0, end: 1, romMetres: $0, mcv: $0, reliable: true) }
+        }
+        XCTAssertEqual(velocityLoss(reps([0.40, 0.50, 0.45, 0.35]))!, 30, accuracy: 0.001)
+        XCTAssertEqual(velocityLoss(reps([0.50, 0.40]))!, 20, accuracy: 0.001)
+        XCTAssertEqual(velocityLoss(reps([0.40, 0.45, 0.50]))!, 0, accuracy: 0.001)
+        XCTAssertNil(velocityLoss(reps([0.40])))
+    }
+
     func testFiltersMatchScipy() {
         // Valori da scipy 1.18.1: savgol_filter(x, 5, 2), median_filter(x, 3), find_peaks(x, distance=2, prominence=2).
         let x: [Double] = [1, 4, 2, 8, 5, 7, 1, 0, 6]

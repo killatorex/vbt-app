@@ -2,7 +2,7 @@
 
 App per iPhone con LiDAR: misura la distanza del disco e registra la serie.
 
-A fine serie mostra velocità media concentrica (MCV) e ROM di ogni ripetizione, e la perdita di velocità.
+A fine serie mostra velocità media concentrica (MCV) e ROM di ogni ripetizione, e la perdita di velocità dalla ripetizione più veloce all'ultima.
 
 ## Uso
 1. Metti l'iPhone in verticale sul treppiede.
