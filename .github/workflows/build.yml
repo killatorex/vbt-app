@@ -51,7 +51,10 @@ jobs:
         if: github.ref == 'refs/heads/main'
         run: |
           gh release view "$TAG" >/dev/null 2>&1 && exit 0
-          gh release create "$TAG" build/ipa/VBT.ipa --target "$GITHUB_SHA" --title "Build ${{ github.run_number }}" \
+          # Una compilazione vecchia che finisce tardi non deve prendere il posto della nuova nel link.
+          newest=$(gh release list --limit 100 --json tagName --jq '[.[].tagName | select(test("^build-[0-9]+$")) | ltrimstr("build-") | tonumber] | max // 0')
+          latest=$([ "${{ github.run_number }}" -gt "$newest" ] && echo true || echo false)
+          gh release create "$TAG" build/ipa/VBT.ipa --latest="$latest" --target "$GITHUB_SHA" --title "Build ${{ github.run_number }}" \
             --notes "IPA senza firma, da installare con iloader. Compilata su ${{ matrix.mac }}." \
             || gh release view "$TAG"
         env:

@@ -46,7 +46,7 @@ final class SetRecorder {
         guard writer.startWriting() else { throw writer.error ?? CocoaError(.fileWriteUnknown) }
     }
 
-    func append(_ frame: ARFrame, disc: DiscReading?) throws {
+    func append(_ frame: ARFrame, up: Vector, disc: DiscReading?) throws {
         let time = CMTime(seconds: frame.timestamp, preferredTimescale: 1_000_000)
         if !started {
             writer.startSession(atSourceTime: time)
@@ -63,15 +63,20 @@ final class SetRecorder {
         let k = frame.camera.intrinsics
         let row = FrameLog.row(frame: written, timestamp: frame.timestamp,
                                fx: Double(k[0][0]), fy: Double(k[1][1]), cx: Double(k[2][0]), cy: Double(k[2][1]),
-                               disc: disc)
+                               up: up, disc: disc)
         try csv.write(contentsOf: Data((row + "\n").utf8))
         written += 1
     }
 
     /// Traccia del disco, per verificare i calcoli sugli stessi fotogrammi.
     func writeTrack(_ rows: [String]) {
-        let text = (["timestamp_s,x_px,y_px,arc,height_mm"] + rows).joined(separator: "\n") + "\n"
+        let text = (["timestamp_s,x_px,y_px,arc,height_mm,radius_px,disc_mm"] + rows).joined(separator: "\n") + "\n"
         try? Data(text.utf8).write(to: folder.appendingPathComponent("traccia.csv"))
+    }
+
+    /// Mappa LiDAR a bilanciere fermo, per verificare la scala.
+    func writeDepth(_ grid: DepthGrid) {
+        try? Data(grid.csv.utf8).write(to: folder.appendingPathComponent("lidar.csv"))
     }
 
     func finish(_ completion: @escaping (Error?) -> Void) {

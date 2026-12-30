@@ -3,6 +3,8 @@ import VBTCore
 
 struct LiveReading {
     var disc: DiscReading?
+    /// Letture ancora insufficienti dopo il tocco.
+    var isMeasuring = false
     var scale: Double?
     var fps = 0.0
     var ringRadius: Double?
@@ -20,6 +22,8 @@ struct SetSummary: Identifiable {
     let resolution: String
     let disc: DiscReading?
     let scale: Double?
+    /// Raggio del bordo visto dalla fotocamera diviso per quello atteso dal LiDAR; nil se non misurato.
+    let radiusRatio: Double?
     let reps: [Rep]
     /// Parte dei fotogrammi in cui il disco è stato visto, da 0 a 1.
     let visible: Double
@@ -43,13 +47,15 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
     private var recorder: SetRecorder?
     private var recordingClock = FrameClock(nominalFPS: 60)
     private var liveClock = FrameClock(nominalFPS: 60)
-    private var latestDisc: DiscReading?
+    private var distances = DistanceWindow()
     private var latestScale: Double?
     /// Misura con il bilanciere fermo, presa alla pressione di Registra: poi il disco lascia il punto toccato.
     private var startDisc: DiscReading?
     private var startScale: Double?
     private var lift = Lift.bench
+    private var startDepth: DepthGrid?
     private var tracker: EdgeTracker?
+    private var plane: VerticalPlane?
     private var trackRows: [String] = []
     private var visibleFrames = 0
     private var heights = HeightTrack()
@@ -91,6 +97,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         hasTarget = true
         queue.async {
             self.target = normalized
+            self.distances = DistanceWindow()
             self.viewSize = size
         }
     }
@@ -100,7 +107,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         isRecording = true
         queue.async {
             // Lo schermo si aggiorna 4 volte al secondo: la misura può essere peggiorata nel frattempo.
-            guard let disc = self.latestDisc, disc.isPlausible else {
+            guard let disc = self.distances.reading, disc.isPlausible else {
                 DispatchQueue.main.async {
                     self.isRecording = false
                     self.message = "Misura non affidabile: tocca di nuovo il disco."
@@ -113,7 +120,9 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
                 self.recorder = try SetRecorder(size: self.resolution)
                 self.recordingClock = FrameClock(nominalFPS: Double(self.nominalFPS))
                 self.lift = lift
+                self.startDepth = nil
                 self.tracker = nil
+                self.plane = nil
                 self.trackRows = []
                 self.visibleFrames = 0
                 self.heights = HeightTrack()
@@ -127,8 +136,10 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         queue.async {
             guard let recorder = self.recorder else { return }
             self.recorder = nil
+            self.distances = DistanceWindow()
             let clock = self.recordingClock
             recorder.writeTrack(self.trackRows)
+            if let depth = self.startDepth { recorder.writeDepth(depth) }
             let summary = SetSummary(
                 folder: recorder.folder.lastPathComponent,
                 written: recorder.written,
@@ -141,6 +152,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
                 resolution: "\(Int(self.resolution.width)) × \(Int(self.resolution.height))",
                 disc: self.startDisc,
                 scale: self.startScale,
+                radiusRatio: self.tracker?.radiusRatio,
                 reps: self.heights.reps(self.lift),
                 visible: self.trackRows.isEmpty ? 0 : Double(self.visibleFrames) / Double(self.trackRows.count))
             DispatchQueue.main.async {
@@ -183,15 +195,20 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
 
     func session(_ session: ARSession, didUpdate frame: ARFrame) {
         liveClock.add(frame.timestamp)
-        let disc = measure(frame)
+        let grid = frame.sceneDepth.flatMap { DepthGrid($0) }
+        let now = grid.flatMap { grid in target.flatMap { measure(frame, grid, at: $0) } }
         let fx = Double(frame.camera.intrinsics[0][0])
-        latestDisc = disc
+        // Durante la serie il disco lascia il punto toccato: resta la misura iniziale.
+        if recorder == nil && target != nil { distances.add(now) }
+        let disc = recorder == nil ? distances.reading : startDisc
         latestScale = disc.map { millimetresPerPixel(distanceMM: $0.distanceMM, fx: fx) }
 
         if let recorder, recordingClock.add(frame.timestamp) {
             do {
-                try recorder.append(frame, disc: disc)
-                follow(frame)
+                let up = worldUp(frame)
+                try recorder.append(frame, up: up, disc: now)
+                if startDepth == nil { startDepth = grid }
+                follow(frame, grid, up: up)
             } catch {
                 fail(error)
             }
@@ -199,7 +216,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
 
         // Schermo aggiornato circa 4 volte al secondo.
         guard liveClock.frames >= max(2, nominalFPS / 4) else { return }
-        let reading = LiveReading(disc: disc, scale: latestScale, fps: liveClock.effectiveFPS,
+        let reading = LiveReading(disc: disc, isMeasuring: distances.isFilling, scale: latestScale, fps: liveClock.effectiveFPS,
                                   ringRadius: disc.flatMap { $0.isPlausible ? ringRadius($0, fx: fx) : nil })
         liveClock = FrameClock(nominalFPS: Double(nominalFPS))
         liveClock.add(frame.timestamp)
@@ -228,10 +245,11 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
     }
 
     /// Posizione del disco nel fotogramma. Il sensore è orizzontale: il basso della scena è verso destra.
-    private func follow(_ frame: ARFrame) {
+    private func follow(_ frame: ARFrame, _ grid: DepthGrid?, up: Vector) {
         guard let target, let startDisc else { return }
         let k = frame.camera.intrinsics
-        let fx = Double(k[0][0]), cx = Double(k[2][0])
+        let fx = Double(k[0][0])
+        let optics = Optics(fx: fx, fy: Double(k[1][1]), cx: Double(k[2][0]), cy: Double(k[2][1]))
         if tracker == nil {
             tracker = EdgeTracker(x: target.x * resolution.width, y: target.y * resolution.height,
                                   radius: 225 / startDisc.distanceMM * fx, fx: fx)
@@ -244,17 +262,31 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         let luma = Luma(base: base.assumingMemoryBound(to: UInt8.self),
                         width: CVPixelBufferGetWidthOfPlane(buffer, 0), height: CVPixelBufferGetHeightOfPlane(buffer, 0),
                         bytesPerRow: CVPixelBufferGetBytesPerRowOfPlane(buffer, 0))
-        guard let fix = tracker?.add(luma, fx: fx) else { return }
-        let height = -(fix.x - cx) * startDisc.distanceMM / fx
+        guard let fix = tracker?.add(luma, fx: fx), let radius = tracker?.radius(fx: fx) else { return }
+        // Il telefono sta sul treppiede: basta l'inclinazione del primo fotogramma.
+        if plane == nil && fix.found && heights.isEmpty {
+            plane = VerticalPlane(up: up, distanceMM: startDisc.distanceMM, x: fix.x, y: fix.y, optics: optics)
+        }
+        // Se l'inclinazione non è nota, considera il telefono dritto.
+        let height = plane?.height(x: fix.x, y: fix.y, optics: optics)
+            ?? -(fix.x - optics.cx) * startDisc.distanceMM / fx
         heights.add(time: frame.timestamp, heightMM: fix.found ? height : nil)
         if fix.found { visibleFrames += 1 }
-        trackRows.append(String(format: "%.6f,%.3f,%.3f,%.3f,%.2f", frame.timestamp, fix.x, fix.y, fix.arc, height))
+        let here = grid.flatMap { measure(frame, $0, at: CGPoint(x: fix.x / resolution.width, y: fix.y / resolution.height)) }
+        trackRows.append(String(format: "%.6f,%.3f,%.3f,%.3f,%.2f,%.2f,", frame.timestamp, fix.x, fix.y, fix.arc, height, radius)
+            + (here.map { String(format: "%.1f", $0.distanceMM) } ?? ""))
     }
 
-    private func measure(_ frame: ARFrame) -> DiscReading? {
-        guard let target, let depth = frame.sceneDepth, let grid = DepthGrid(depth) else { return nil }
+    /// Direzione dell'alto nelle coordinate della fotocamera.
+    private func worldUp(_ frame: ARFrame) -> Vector {
+        let m = frame.camera.transform
+        return Vector(Double(m.columns.0.y), Double(m.columns.1.y), Double(m.columns.2.y))
+    }
+
+    /// - Parameter point: posizione del disco nell'immagine, da 0 a 1.
+    private func measure(_ frame: ARFrame, _ grid: DepthGrid, at point: CGPoint) -> DiscReading? {
         let fx = Double(frame.camera.intrinsics[0][0]) * Double(grid.width) / frame.camera.imageResolution.width
-        return readDisc(in: grid, atX: target.x * Double(grid.width), y: target.y * Double(grid.height), depthFx: fx)
+        return readDisc(in: grid, atX: point.x * Double(grid.width), y: point.y * Double(grid.height), depthFx: fx)
     }
 }
 

@@ -73,4 +73,63 @@ final class DiscDepthTests: XCTestCase {
     func testScaleMatchesHandover() {
         XCTAssertEqual(millimetresPerPixel(distanceMM: 3140, fx: 884.6), 3.550, accuracy: 0.001)
     }
+
+    /// Gomma scura letta con confidenza bassa: resta valido solo il manicotto. Meglio nessuna misura che una sbagliata.
+    func testNeverReadsOnlyTheSleeve() {
+        let w = 256, h = 192, fx = 177.0
+        var z = [Float](repeating: 5, count: w * h), confidence = [UInt8](repeating: 0, count: w * h)
+        for y in 0..<h {
+            for x in 0..<w {
+                let d = hypot(Double(x - 128), Double(y - 96))
+                if d <= 225 / 1600 * fx { z[y * w + x] = 1.6 }
+                if d <= 5 { z[y * w + x] = 1.4; confidence[y * w + x] = 2 }
+            }
+        }
+        XCTAssertNil(readDisc(in: DepthGrid(width: w, height: h, metres: z, confidence: confidence), atX: 128, y: 96, depthFx: fx))
+    }
+
+    /// Dischi con tre fori: attraverso i fori il LiDAR vede il fondo.
+    func testIgnoresBackgroundThroughHoles() throws {
+        let w = 256, h = 192, fx = 177.0, r = 225 / 1600 * fx
+        var z = [Float](repeating: 6, count: w * h)
+        for y in 0..<h {
+            for x in 0..<w {
+                let dx = Double(x - 128), dy = Double(y - 96), d = hypot(dx, dy) / r
+                let sector = (atan2(dy, dx) * 180 / .pi + 360).truncatingRemainder(dividingBy: 120)
+                if d <= 1, !(d > 0.45 && d < 0.8 && sector < 60) { z[y * w + x] = 1.6 }
+            }
+        }
+        let reading = try XCTUnwrap(readDisc(in: DepthGrid(width: w, height: h, metres: z, confidence: nil), atX: 128, y: 96, depthFx: fx))
+        XCTAssertEqual(reading.distanceMM, 1600, accuracy: 0.5)
+        XCTAssertTrue(reading.isPlausible)
+    }
+
+    private func window(_ distances: [Double?]) -> DiscReading? {
+        var window = DistanceWindow()
+        for d in distances { window.add(d.map { DiscReading(distanceMM: $0, spreadMM: 20, pixels: 500) }) }
+        return window.reading
+    }
+
+    func testWindowUsesMedianAndForgetsOldReadings() throws {
+        XCTAssertEqual(window(Array(repeating: 2000, count: 80) + Array(repeating: 1757, count: 60))?.distanceMM, 1757)
+        // Pochi scatti sul manicotto non cambiano la misura.
+        let r = try XCTUnwrap(window((0..<60).map { $0 % 15 == 0 ? 1500 : 1757 }))
+        XCTAssertEqual(r.distanceMM, 1757)
+        XCTAssertEqual(r.spreadMM, 20)
+    }
+
+    func testWindowRejectsOscillatingDistance() throws {
+        XCTAssertFalse(try XCTUnwrap(window((0..<60).map { $0 % 3 == 0 ? 1600 : 1757 })).isPlausible)
+    }
+
+    func testWindowNeedsEnoughReadings() {
+        XCTAssertNil(window([]))
+        XCTAssertNil(window(Array(repeating: 1757, count: 14)))
+        XCTAssertNil(window((0..<60).map { $0 % 3 == 0 ? 1757 : nil }))
+    }
+
+    func testDepthMapAsText() {
+        let grid = DepthGrid(width: 2, height: 2, metres: [1.5, .nan, 2, 3.25], confidence: [2, 0, 1, 2])
+        XCTAssertEqual(grid.csv, "1500,0\n2000,3250\n2,0\n1,2\n")
+    }
 }

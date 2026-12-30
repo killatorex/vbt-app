@@ -30,6 +30,10 @@ public struct DiscFix: Equatable {
 public struct EdgeTracker {
     public static let minimumArc = 0.25
     static let calibrationFrames = 20
+    /// Raggi provati all'inizio, rispetto a quello atteso: la distanza LiDAR può essere imprecisa.
+    private static let guesses = [1, 0.96, 1.04, 0.92, 1.08]
+    /// Oltre questo scarto il cerchio trovato non è il bordo del disco. Soglia stimata.
+    private static let largestDeviation = 0.1
 
     /// Raggio diviso per la lunghezza focale.
     private var radiusPerFx: Double
@@ -57,35 +61,47 @@ public struct EdgeTracker {
 
     public func radius(fx: Double) -> Double { radiusPerFx * fx }
 
+    /// Raggio misurato diviso per quello atteso dal LiDAR; nil finché la misura non è completa.
+    public var radiusRatio: Double? {
+        samples.count == Self.calibrationFrames ? radiusPerFx / expectedPerFx : nil
+    }
+
     public mutating func add(_ image: Luma, fx: Double) -> DiscFix {
         let radius = radiusPerFx * fx
-        let first = seen == 0
+        let searching = samples.isEmpty
         seen += 1
         // Il tocco può essere impreciso; se il disco è perso la ricerca si allarga.
-        let reach = first ? 0.35 * radius : max(6, min(0.5, 0.1 * Double(1 + lost / 5)) * radius)
+        let reach = searching ? 0.35 * radius : max(6, min(0.5, 0.1 * Double(1 + lost / 5)) * radius)
         let px = x + vx, py = y + vy
-        let margin = reach + abs(vx) + abs(vy) + 20
+        let margin = reach + abs(vx) + abs(vy) + 20 + (searching ? Self.largestDeviation * radius : 0)
         guard let patch = Patch(image, x: px, y: py, half: radius + margin) else { return miss() }
 
-        var start = coarse(patch, x: px, y: py, radius: radius, reach: reach, step: max(2, radius / 32))
-        // Quando il disco tocca terra si ferma di colpo: prova anche la posizione precedente.
-        if vx * vx + vy * vy > 16 {
-            let still = coarse(patch, x: x, y: y, radius: radius, reach: reach, step: max(2, radius / 32))
-            if still.score > start.score { start = still }
-        }
         let calibrating = samples.count < Self.calibrationFrames && seen <= 3 * Self.calibrationFrames
-        guard let fit = refine(patch, x: start.x, y: start.y, radius: radius, freeRadius: calibrating) else { return miss() }
-        guard fit.arc >= Self.minimumArc else { return miss() }
-
-        if calibrating {
-            samples.append(fit.radius / fx)
-            if samples.count == Self.calibrationFrames {
-                let median = samples.sorted()[samples.count / 2]
-                // Oltre il 4% non è un errore di misura: resta il raggio atteso dal LiDAR.
-                if abs(median / expectedPerFx - 1) <= 0.04 { radiusPerFx = median }
+        var fit: Fit?
+        if searching && calibrating {
+            for guess in Self.guesses {
+                let r = guess * expectedPerFx * fx
+                let start = coarse(patch, x: px, y: py, radius: r, reach: reach, step: max(2, r / 32))
+                guard let found = refine(patch, x: start.x, y: start.y, radius: r, freeRadius: true),
+                      abs(found.radius / (expectedPerFx * fx) - 1) <= Self.largestDeviation else { continue }
+                if found.arc > fit?.arc ?? 0 { fit = found }
             }
+        } else {
+            var start = coarse(patch, x: px, y: py, radius: radius, reach: reach, step: max(2, radius / 32))
+            // Quando il disco tocca terra si ferma di colpo: prova anche la posizione precedente.
+            if vx * vx + vy * vy > 16 {
+                let still = coarse(patch, x: x, y: y, radius: radius, reach: reach, step: max(2, radius / 32))
+                if still.score > start.score { start = still }
+            }
+            fit = refine(patch, x: start.x, y: start.y, radius: radius, freeRadius: calibrating)
         }
-        if !first && lost == 0 {
+        guard let fit, fit.arc >= Self.minimumArc else { return miss() }
+
+        if calibrating, abs(fit.radius / fx / expectedPerFx - 1) <= Self.largestDeviation {
+            samples.append(fit.radius / fx)
+            radiusPerFx = samples.sorted()[samples.count / 2]
+        }
+        if !searching && lost == 0 {
             let limit = 0.3 * radius
             vx = min(max(fit.x - x, -limit), limit)
             vy = min(max(fit.y - y, -limit), limit)
@@ -127,7 +143,7 @@ public struct EdgeTracker {
 
     /// Minimi quadrati pesati: i punti lontani dal cerchio contano poco.
     private func refine(_ patch: Patch, x: Double, y: Double, radius: Double,
-                        freeRadius: Bool) -> (x: Double, y: Double, radius: Double, arc: Double)? {
+                        freeRadius: Bool) -> Fit? {
         let window = 6.0, spacing = 0.5
         let count = Int(2 * window / spacing) + 1
         var cx = x, cy = y, r = radius
@@ -174,8 +190,15 @@ public struct EdgeTracker {
             arc = Double(close.count) / Double(cosines.count)
             if hypot(dx, dy) < 0.01 && abs(dr) < 0.01 { break }
         }
-        return (cx, cy, r, arc)
+        return Fit(x: cx, y: cy, radius: r, arc: arc)
     }
+}
+
+private struct Fit {
+    let x: Double
+    let y: Double
+    let radius: Double
+    let arc: Double
 }
 
 private func solve3(_ m: [Double], _ b: [Double]) -> [Double]? {

@@ -58,4 +58,24 @@ final class EdgeTrackerTests: XCTestCase {
         var tracker = EdgeTracker(x: -900, y: 5000, radius: 60, fx: 1000)
         XCTAssertFalse(add(image(x: 200, y: 150, radius: 60), to: &tracker).found)
     }
+
+    /// La distanza LiDAR può essere sbagliata: il 30/12 il bordo era più piccolo del 3,3% rispetto all'atteso.
+    func testFindsRadiusWhenDistanceIsWrong() {
+        for error in [0.92, 0.95, 1.05, 1.08] {
+            var tracker = EdgeTracker(x: 205, y: 145, radius: 110 * error, fx: 1000)
+            var fix = DiscFix(x: 0, y: 0, arc: 0)
+            for _ in 0..<25 { fix = add(image(x: 200, y: 150, radius: 110), to: &tracker) }
+            XCTAssertEqual(tracker.radius(fx: 1000), 110, accuracy: 0.7, "errore \(error)")
+            XCTAssertEqual(fix.x, 200, accuracy: 0.6, "errore \(error)")
+            XCTAssertEqual(try XCTUnwrap(tracker.radiusRatio), 1 / error, accuracy: 0.01)
+        }
+    }
+
+    func testFindsRadiusWhenFirstFramesAreCovered() {
+        var tracker = EdgeTracker(x: 205, y: 145, radius: 116, fx: 1000)
+        for _ in 0..<5 { _ = add(image(x: 0, y: 0, radius: 110, hidden: true), to: &tracker) }
+        XCTAssertNil(tracker.radiusRatio)
+        for _ in 0..<25 { _ = add(image(x: 200, y: 150, radius: 110), to: &tracker) }
+        XCTAssertEqual(tracker.radius(fx: 1000), 110, accuracy: 0.7)
+    }
 }

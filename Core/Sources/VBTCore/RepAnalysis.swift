@@ -24,6 +24,9 @@ public struct HeightTrack {
 
     public init() {}
 
+    /// Vero finché il disco non è stato visto.
+    public var isEmpty: Bool { heights.isEmpty }
+
     /// - Parameter heightMM: altezza in mm, positiva verso l'alto; nil se il disco non è visibile.
     public mutating func add(time: Double, heightMM: Double?) {
         guard let heightMM else { return missing.append(time) }

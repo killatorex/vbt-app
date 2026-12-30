@@ -44,6 +44,8 @@ struct ContentView: View {
             } else if let disc = controller.live.disc, let scale = controller.live.scale {
                 Text("\(disc.distanceMM / 1000, specifier: "%.3f") m").font(.largeTitle.bold())
                 Text("Scala \(scale, specifier: "%.3f") mm/px · dispersione ±\(disc.spreadMM, specifier: "%.0f") mm")
+            } else if controller.hasTarget && controller.live.isMeasuring {
+                Text("Misura in corso…").font(.title2.bold())
             } else if controller.hasTarget {
                 Text("Nessuna misura").font(.title2.bold())
                 Text("Tocca di nuovo il disco.")
@@ -91,9 +93,16 @@ struct SummaryView: View {
         NavigationStack {
             List {
                 results
-                Section("LiDAR") {
+                Section {
                     LabeledContent("Distanza del disco", value: summary.disc.map { String(format: "%.3f m", $0.distanceMM / 1000) } ?? "nessuna misura")
                     LabeledContent("Scala", value: summary.scale.map { String(format: "%.3f mm/px", $0) } ?? "nessuna misura")
+                    LabeledContent("Diametro misurato", value: summary.radiusRatio.map { String(format: "%.0f mm su 450", 450 * $0) } ?? "nessuna misura")
+                } header: {
+                    Text("LiDAR")
+                } footer: {
+                    if let ratio = summary.radiusRatio, abs(ratio - 1) > 0.05 {
+                        Text("Scala incerta: l'errore sulla velocità può superare il 5%.").foregroundStyle(.red)
+                    }
                 }
                 Section("Video") {
                     LabeledContent("Formato", value: "\(summary.resolution), \(summary.nominalFPS) fps")
