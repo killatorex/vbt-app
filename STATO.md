@@ -29,6 +29,7 @@ Da installare con iloader, quando la release esiste (fino ad allora vale `build-
 
 ## In attesa dell'utente
 - Prova della nuova build in palestra: stacco e squat.
+- Ok per trovare il disco senza tocco (richiesta del 30/12). Prova fuori dall'app riuscita con immagine + LiDAR, ma su una sola scena: `vbt-riferimento/prova_automatico`. Il tocco resta come correzione. Consigliato dopo la prova di `build-12`.
 
 ## Processi rimasti aperti
 - Nessuno. Il codice della vecchia prova su Mac (due fotogrammi scambiati) è nella cronologia del ramo `claude/intelligent-ride-q0g0wq`: serve solo se una registrazione si interrompe ancora. Non rilanciarla in automatico.
