@@ -12,7 +12,7 @@ Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e s
 |---|---|
 | Distanza dal LiDAR | Verificata in parte. Su parete: 2,041 m a 2,00 m (+2,05%, fuori da ±1%); 2,998 m a 3,00 m (−0,07%). Una lettura per distanza, causa ignota |
 | Registrazione | Riuscita su iPhone il 29/12: 3743 fotogrammi, circa 62,5 s, 59,9 fps. Persi 5 dalla fotocamera (0,13%), tutti isolati (intervallo massimo 33,3 ms), 0 nel salvataggio. Una sola prova. Con `build-9`: 319 fotogrammi, 0 persi |
-| Compilazione su GitHub | `build-9` installata. `build-11` pubblicata il 30/12: tracciamento migliorato, mai provata su iPhone |
+| Compilazione su GitHub | `build-9` installata. `build-11` in compilazione dal 30/12 sera: controllare che la release esista. Mai provata su iPhone |
 | Test dei calcoli | 46 su 46 superati (30/12) |
 | Installazione sull'iPhone | `build-9` installata con iloader da PC Windows il 29/12 sera. Firma valida 7 giorni, fino a circa il 5/1/2027 |
 | Calcolo delle velocità | Panca su disco vero (30/12, `build-9`): ripetizioni corrette, confermate dall'utente; MCV e ROM uguali al ricalcolo in Python dai CSV. 3952 fotogrammi, 0 persi, 1 senza disco. Stacco e squat mai provati in palestra |
@@ -25,7 +25,7 @@ Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e s
 
 Codice: `EdgeTracker.swift` (bordo del disco) e `RepAnalysis.swift` (ripetizioni). Sui due video di riferimento coincide con la prova in Python entro 0,007 m/s (`vbt-riferimento/prova_bordo` e `confronto_app`). Dal 30/12: distanza = mediana di 1 s sulla corona 40–85% del raggio (manicotto escluso); raggio cercato entro ±10% e ricontrollato nel primo secondo; altezza corretta per l'inclinazione. Se il disco è perso la ricerca del bordo si allarga; oltre 0,1 s la ripetizione è non valida.
 
-Da installare con iloader (rinnova anche la firma): https://github.com/killatorex/vbt-app/releases/download/build-11/VBT.ipa
+Da installare con iloader, quando la release esiste (fino ad allora vale `build-9`): https://github.com/killatorex/vbt-app/releases/download/build-11/VBT.ipa
 
 ## In attesa dell'utente
 - Prova della nuova build in palestra: stacco e squat.
