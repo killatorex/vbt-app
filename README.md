@@ -6,7 +6,7 @@ A fine serie mostra velocità media concentrica (MCV) e ROM di ogni ripetizione,
 
 ## Uso
 1. Metti l'iPhone in verticale sul treppiede.
-2. Tocca il centro del disco. Il cerchio giallo deve coincidere con il bordo di un disco da 450 mm.
+2. Inquadra il disco da 450 mm. L'app lo trova da sola e lo indica con il cerchio giallo. Se il cerchio è su un altro disco, o non compare, tocca il centro di quello giusto.
 3. Scegli Panca, Stacco o Squat.
 4. Con il bilanciere fermo, premi Registra. Tieni il bilanciere fermo per 3 secondi: il tocco sullo schermo fa vibrare il telefono, e l'app misura il raggio del disco.
 5. A fine serie premi Stop e leggi i risultati.
@@ -17,7 +17,7 @@ Ogni serie crea una cartella in File › Sul mio iPhone › VBT:
 - `traccia.csv`: posizione, altezza e raggio del disco;
 - `lidar.csv`: mappa LiDAR a inizio serie, 192 righe di distanze in mm e 192 di confidenze.
 
-Sposta il telefono solo a registrazione ferma. Dopo lo spostamento tocca di nuovo il disco.
+Sposta il telefono solo a registrazione ferma. Se hai indicato il disco con un tocco, dopo lo spostamento toccalo di nuovo o premi "Cerca da solo".
 
 ## Struttura
 - `Core/`: calcoli, senza dipendenze da iOS. Test: `cd Core && swift test`.

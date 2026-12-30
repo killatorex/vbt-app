@@ -4,12 +4,13 @@ import SwiftUI
 /// Immagine della fotocamera, tocco sul disco e cerchio di controllo della scala.
 struct CameraView: UIViewRepresentable {
     let controller: CaptureController
+    let ringCentre: CGPoint?
     let ringRadius: Double?
 
     func makeUIView(context: Context) -> CameraUIView { CameraUIView(controller: controller) }
 
     func updateUIView(_ view: CameraUIView, context: Context) {
-        view.showRing(radius: ringRadius)
+        view.showRing(centre: ringCentre, radius: ringRadius)
     }
 }
 
@@ -17,7 +18,6 @@ final class CameraUIView: UIView {
     private let camera = ARSCNView()
     private let ring = CAShapeLayer()
     private let controller: CaptureController
-    private var centre: CGPoint?
 
     init(controller: CaptureController) {
         self.controller = controller
@@ -36,17 +36,24 @@ final class CameraUIView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) non usato") }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        controller.setViewSize(bounds.size)
+    }
+
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
         guard !controller.isRecording else { return }
         let point = gesture.location(in: self)
-        centre = point
-        showRing(radius: nil)
+        showRing(centre: point, radius: nil)
         controller.selectDisc(at: point, in: bounds.size)
     }
 
-    /// Senza misura valida mostra solo un punto.
-    func showRing(radius: Double?) {
-        guard let centre else { return }
+    /// Senza misura valida mostra solo un punto; senza disco niente.
+    func showRing(centre: CGPoint?, radius: Double?) {
+        guard let centre else {
+            ring.path = nil
+            return
+        }
         let path = UIBezierPath(arcCenter: centre, radius: 4, startAngle: 0, endAngle: 2 * .pi, clockwise: true)
         if let radius {
             path.move(to: CGPoint(x: centre.x + radius, y: centre.y))

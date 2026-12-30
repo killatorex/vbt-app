@@ -22,3 +22,4 @@ Una riga per decisione. Non riaprire una decisione senza un fatto nuovo.
 | 29/12/2026 | Squat: la concentrica parte quando v supera 0,03 m/s dopo il fondo; sosta in buca esclusa | Come la panca. Le MCV del vecchio script includevano la sosta: non sono confrontabili |
 | 29/12/2026 | Registra bloccato se la dispersione LiDAR supera ±50 mm | Il 28/12 l'app ha accettato 0,250 m ±1152 mm. Soglia stimata |
 | 30/12/2026 | Perdita di velocità: dalla ripetizione più veloce all'ultima | Scelta dell'utente. Se la prima non è la più veloce, il confronto con la prima la sottostima. I valori precedenti non sono confrontabili |
+| 30/12/2026 | Disco trovato senza tocco. I 450 mm servono solo a riconoscerlo; il tocco resta per correggere | Richiesta dell'utente. La scala resta quella del LiDAR |

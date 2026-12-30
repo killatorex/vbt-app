@@ -8,7 +8,7 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            CameraView(controller: controller, ringRadius: controller.live.ringRadius)
+            CameraView(controller: controller, ringCentre: controller.live.ringCentre, ringRadius: controller.live.ringRadius)
                 .ignoresSafeArea()
             VStack {
                 readings
@@ -50,7 +50,15 @@ struct ContentView: View {
                 Text("Nessuna misura").font(.title2.bold())
                 Text("Tocca di nuovo il disco.")
             } else {
-                Text("Tocca il centro del disco").font(.title2.bold())
+                Text("Cerco il disco…").font(.title2.bold())
+                Text("Se non lo trova, tocca il centro del disco.")
+            }
+            if controller.hasTarget && !controller.isRecording {
+                if controller.isAutomatic {
+                    Text("Il cerchio giallo è sul tuo disco? Se no, toccalo.")
+                } else {
+                    Button("Cerca da solo") { controller.searchAgain() }.buttonStyle(.bordered)
+                }
             }
             Text("\(controller.live.fps, specifier: "%.1f") fps").foregroundStyle(.secondary)
         }

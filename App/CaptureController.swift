@@ -7,6 +7,8 @@ struct LiveReading {
     var isMeasuring = false
     var scale: Double?
     var fps = 0.0
+    /// Disco indicato, in punti dello schermo.
+    var ringCentre: CGPoint?
     var ringRadius: Double?
 }
 
@@ -35,14 +37,25 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
     @Published private(set) var isRecording = false
     @Published private(set) var isSaving = false
     @Published private(set) var hasTarget = false
+    /// Falso se l'utente ha toccato il disco: la ricerca automatica non deve cambiarlo.
+    @Published private(set) var isAutomatic = true
     @Published var summary: SetSummary?
     @Published var message: String?
 
     let session = ARSession()
     private let queue = DispatchQueue(label: "vbt.capture", qos: .userInitiated)
 
+    /// Una ricerca del disco dura più di un fotogramma.
+    private let searchQueue = DispatchQueue(label: "vbt.search", qos: .utility)
+
     // Stato usato solo da `queue`.
     private var target: CGPoint?
+    private var automatic = true
+    private var selector = DiscSelector()
+    private var isSearching = false
+    private var lastSearch = 0.0
+    /// Cambia a ogni tocco: il risultato di una ricerca precedente va scartato.
+    private var searchRound = 0
     private var viewSize = CGSize.zero
     private var recorder: SetRecorder?
     private var recordingClock = FrameClock(nominalFPS: 60)
@@ -77,7 +90,8 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         configuration.frameSemantics = .sceneDepth
         let format = configuration.videoFormat
         queue.async {
-            self.distances = DistanceWindow()
+            // Il telefono può essere stato spostato: il disco trovato da solo va cercato di nuovo.
+            if self.automatic { self.restartSearch() } else { self.distances = DistanceWindow() }
             self.nominalFPS = format.framesPerSecond
             self.resolution = format.imageResolution
             self.liveClock = FrameClock(nominalFPS: Double(format.framesPerSecond))
@@ -90,15 +104,47 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         session.pause()
     }
 
-    /// Il punto resta fisso nell'immagine: il telefono deve stare sul treppiede.
+    func setViewSize(_ size: CGSize) {
+        queue.async { self.viewSize = size }
+    }
+
+    /// Torna alla ricerca automatica dopo un tocco.
+    func searchAgain() {
+        guard !isRecording else { return }
+        hasTarget = false
+        isAutomatic = true
+        queue.async {
+            guard self.recorder == nil else { return }
+            self.automatic = true
+            self.restartSearch()
+        }
+    }
+
+    /// Solo da `queue`.
+    private func restartSearch() {
+        selector = DiscSelector()
+        searchRound += 1
+        setTarget(nil)
+    }
+
+    /// Solo da `queue`.
+    private func setTarget(_ point: CGPoint?) {
+        target = point
+        distances = DistanceWindow()
+    }
+
+    /// Correzione a mano. Il punto resta fisso nell'immagine: il telefono deve stare sul treppiede.
     func selectDisc(at point: CGPoint, in size: CGSize) {
         guard !isRecording, size.width > 0, size.height > 0, let frame = session.currentFrame else { return }
         let toView = frame.displayTransform(for: .portrait, viewportSize: size)
         let normalized = CGPoint(x: point.x / size.width, y: point.y / size.height).applying(toView.inverted())
         hasTarget = true
+        isAutomatic = false
         queue.async {
-            self.target = normalized
-            self.distances = DistanceWindow()
+            guard self.recorder == nil else { return }
+            self.automatic = false
+            self.searchRound += 1
+            self.setTarget(normalized)
             self.viewSize = size
         }
     }
@@ -202,6 +248,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         let fx = Double(frame.camera.intrinsics[0][0])
         // Durante la serie il disco lascia il punto toccato: resta la misura iniziale.
         if recorder == nil && target != nil { distances.add(now) }
+        if recorder == nil, automatic, let grid { search(frame, grid) }
         let disc = recorder == nil ? distances.reading : startDisc
         latestScale = disc.map { millimetresPerPixel(distanceMM: $0.distanceMM, fx: fx) }
 
@@ -218,11 +265,16 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
 
         // Schermo aggiornato circa 4 volte al secondo.
         guard liveClock.frames >= max(2, nominalFPS / 4) else { return }
+        let hasTarget = target != nil
         let reading = LiveReading(disc: disc, isMeasuring: distances.isFilling, scale: latestScale, fps: liveClock.effectiveFPS,
+                                  ringCentre: ringCentre(frame),
                                   ringRadius: disc.flatMap { $0.isPlausible ? ringRadius($0, fx: fx) : nil })
         liveClock = FrameClock(nominalFPS: Double(nominalFPS))
         liveClock.add(frame.timestamp)
-        DispatchQueue.main.async { self.live = reading }
+        DispatchQueue.main.async {
+            self.live = reading
+            if self.isAutomatic { self.hasTarget = hasTarget }
+        }
     }
 
     func session(_ session: ARSession, didFailWithError error: Error) {
@@ -237,6 +289,46 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
 
     func sessionWasInterrupted(_ session: ARSession) {
         stopRecording()
+    }
+
+    /// Cerca il disco circa una volta al secondo, senza fermare la fotocamera.
+    private func search(_ frame: ARFrame, _ grid: DepthGrid) {
+        guard !isSearching, frame.timestamp - lastSearch >= 0.7, let image = smallImage(frame) else { return }
+        isSearching = true
+        lastSearch = frame.timestamp
+        let fx = Double(frame.camera.intrinsics[0][0]), size = resolution, round = searchRound
+        searchQueue.async {
+            let found = findDisc(in: image, depth: grid, fx: fx)
+            self.queue.async {
+                self.isSearching = false
+                guard self.recorder == nil, self.automatic, round == self.searchRound else { return }
+                let before = self.selector.disc
+                self.selector.add(found)
+                guard self.selector.disc != before else { return }
+                self.setTarget(self.selector.disc.map { CGPoint(x: $0.x / size.width, y: $0.y / size.height) })
+            }
+        }
+    }
+
+    /// Il primo piano dell'immagine contiene la luminosità.
+    private func withLuma<T>(_ frame: ARFrame, _ body: (Luma) -> T) -> T? {
+        let buffer = frame.capturedImage
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else { return nil }
+        return body(Luma(base: base.assumingMemoryBound(to: UInt8.self),
+                         width: CVPixelBufferGetWidthOfPlane(buffer, 0), height: CVPixelBufferGetHeightOfPlane(buffer, 0),
+                         bytesPerRow: CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)))
+    }
+
+    private func smallImage(_ frame: ARFrame) -> SmallImage? {
+        withLuma(frame) { SmallImage($0, factor: 3) }
+    }
+
+    private func ringCentre(_ frame: ARFrame) -> CGPoint? {
+        guard let target, viewSize.width > 0, viewSize.height > 0 else { return nil }
+        let point = target.applying(frame.displayTransform(for: .portrait, viewportSize: viewSize))
+        return CGPoint(x: point.x * viewSize.width, y: point.y * viewSize.height)
     }
 
     private func ringRadius(_ disc: DiscReading, fx: Double) -> Double {
@@ -256,15 +348,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
             tracker = EdgeTracker(x: target.x * resolution.width, y: target.y * resolution.height,
                                   radius: 225 / startDisc.distanceMM * fx, fx: fx)
         }
-        let buffer = frame.capturedImage
-        CVPixelBufferLockBaseAddress(buffer, .readOnly)
-        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
-        // Il primo piano contiene la luminosità.
-        guard let base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else { return }
-        let luma = Luma(base: base.assumingMemoryBound(to: UInt8.self),
-                        width: CVPixelBufferGetWidthOfPlane(buffer, 0), height: CVPixelBufferGetHeightOfPlane(buffer, 0),
-                        bytesPerRow: CVPixelBufferGetBytesPerRowOfPlane(buffer, 0))
-        guard let fix = tracker?.add(luma, fx: fx), let radius = tracker?.radius(fx: fx) else { return }
+        guard let fix = withLuma(frame, { tracker?.add($0, fx: fx) }).flatMap({ $0 }), let radius = tracker?.radius(fx: fx) else { return }
         // Il telefono sta sul treppiede: basta l'inclinazione del primo fotogramma.
         if plane == nil && fix.found && heights.isEmpty {
             plane = VerticalPlane(up: up, distanceMM: startDisc.distanceMM, x: fix.x, y: fix.y, optics: optics)
