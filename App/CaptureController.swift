@@ -91,7 +91,10 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         let format = configuration.videoFormat
         queue.async {
             // Il telefono può essere stato spostato: il disco trovato da solo va cercato di nuovo.
-            if self.automatic { self.restartSearch() } else { self.distances = DistanceWindow() }
+            // Durante una serie (per esempio dopo il Centro di Controllo) non cambia nulla.
+            if self.recorder == nil {
+                if self.automatic { self.restartSearch() } else { self.distances = DistanceWindow() }
+            }
             self.nominalFPS = format.framesPerSecond
             self.resolution = format.imageResolution
             self.liveClock = FrameClock(nominalFPS: Double(format.framesPerSecond))
