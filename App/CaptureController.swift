@@ -116,6 +116,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         guard !isRecording else { return }
         hasTarget = false
         isAutomatic = true
+        live = LiveReading(fps: live.fps)
         queue.async {
             guard self.recorder == nil else { return }
             self.automatic = true
@@ -143,6 +144,8 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         let normalized = CGPoint(x: point.x / size.width, y: point.y / size.height).applying(toView.inverted())
         hasTarget = true
         isAutomatic = false
+        // Fino alla prossima lettura mostra il punto toccato, non il cerchio di prima.
+        live = LiveReading(isMeasuring: true, fps: live.fps, ringCentre: point)
         queue.async {
             guard self.recorder == nil else { return }
             self.automatic = false
@@ -294,14 +297,15 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         stopRecording()
     }
 
-    /// Cerca il disco circa una volta al secondo, senza fermare la fotocamera.
+    /// Cerca il disco ogni 0,7 s, oppure ogni 2 s se è già confermato, senza fermare la fotocamera.
     private func search(_ frame: ARFrame, _ grid: DepthGrid) {
-        guard !isSearching, frame.timestamp - lastSearch >= 0.7, let image = smallImage(frame) else { return }
+        // Con il disco già confermato basta un controllo più raro: la ricerca consuma batteria.
+        guard !isSearching, frame.timestamp - lastSearch >= (selector.isSettled ? 2 : 0.7), let image = smallImage(frame) else { return }
         isSearching = true
         lastSearch = frame.timestamp
         let fx = Double(frame.camera.intrinsics[0][0]), size = resolution, round = searchRound
         searchQueue.async {
-            let found = findDisc(in: image, depth: grid, fx: fx)
+            let found = findDiscs(in: image, depth: grid, fx: fx)
             self.queue.async {
                 self.isSearching = false
                 guard self.recorder == nil, self.automatic, round == self.searchRound else { return }

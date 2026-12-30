@@ -54,9 +54,9 @@ struct ContentView: View {
                 Text("Se non lo trova, tocca il centro del disco.")
             }
             if controller.hasTarget && !controller.isRecording {
-                if controller.isAutomatic {
+                if controller.isAutomatic && controller.live.ringRadius != nil {
                     Text("Il cerchio giallo è sul tuo disco? Se no, toccalo.")
-                } else {
+                } else if !controller.isAutomatic {
                     Button("Cerca da solo") { controller.searchAgain() }.buttonStyle(.bordered)
                 }
             }

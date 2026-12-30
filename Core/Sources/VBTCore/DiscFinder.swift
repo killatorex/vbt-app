@@ -51,7 +51,8 @@ public struct FoundDisc: Equatable {
 /// - Parameters:
 ///   - fx: lunghezza focale in pixel dell'immagine originale.
 ///   - down: direzione del basso nell'immagine, in radianti, come in `EdgeTracker`.
-public func findDisc(in image: SmallImage, depth: DepthGrid, fx: Double, down: Double = 0) -> FoundDisc? {
+/// - Returns: tutti i dischi trovati. Per primo il più vicino, se il suo bordo si vede quasi quanto il migliore.
+public func findDiscs(in image: SmallImage, depth: DepthGrid, fx: Double, down: Double = 0) -> [FoundDisc] {
     let minimumArc = 0.5, tolerance = 0.1
     let search = CircleSearch(image, down: down)
     let factor = Double(image.factor), fullWidth = Double(image.width) * factor
@@ -71,40 +72,46 @@ public func findDisc(in image: SmallImage, depth: DepthGrid, fx: Double, down: D
             found.append(circle)
         }
     }
-    // Tra più dischi vince il più vicino, se il suo bordo si vede quasi quanto il migliore.
     let clearest = found.map(\.arc).max() ?? 0
-    guard let disc = found.filter({ $0.arc >= clearest - 0.15 }).max(by: { $0.radius < $1.radius }) else { return nil }
+    func isClear(_ circle: Circle) -> Bool { circle.arc >= clearest - 0.15 }
+    found.sort { isClear($0) == isClear($1) ? $0.radius > $1.radius : isClear($0) }
     // Il centro del pixel ridotto k è il centro del suo gruppo di pixel originali.
     let shift = (factor - 1) / 2
-    return FoundDisc(x: disc.x * factor + shift, y: disc.y * factor + shift, radius: disc.radius * factor, arc: disc.arc)
+    return found.map {
+        FoundDisc(x: $0.x * factor + shift, y: $0.y * factor + shift, radius: $0.radius * factor, arc: $0.arc)
+    }
 }
 
-/// Decide quando accettare o abbandonare il disco trovato: una ricerca singola può sbagliare.
+/// Decide quando accettare o abbandonare un disco: una ricerca singola può sbagliare.
 public struct DiscSelector {
-    private static let missesAllowed = 2
+    /// Ricerche senza il disco scelto prima di abbandonarlo: qualcuno può passarci davanti.
+    private static let missesToDrop = 3
     public private(set) var disc: FoundDisc?
     private var candidate: FoundDisc?
     private var misses = 0
 
     public init() {}
 
-    public mutating func add(_ found: FoundDisc?) {
-        guard let found else {
+    /// Vero se l'ultima ricerca ha confermato il disco scelto.
+    public var isSettled: Bool { disc != nil && misses == 0 }
+
+    /// - Parameter found: dischi dell'ultima ricerca, il preferito per primo.
+    public mutating func add(_ found: [FoundDisc]) {
+        // Finché il disco scelto si vede resta quello, e il punto non cambia: la misura della distanza non riparte.
+        if let disc, found.contains(where: { Self.same(disc, $0) }) {
+            misses = 0
             candidate = nil
-            misses += 1
-            if misses > Self.missesAllowed { disc = nil }
             return
         }
-        misses = 0
-        // Se il disco è fermo il punto non cambia: la misura della distanza non deve ripartire.
-        if let disc, Self.same(disc, found) {
-            candidate = nil
-        } else if let candidate, Self.same(candidate, found) {
-            disc = found
-            self.candidate = nil
-        } else {
-            candidate = found
+        misses += 1
+        let confirmed = candidate.flatMap { old in found.first { Self.same(old, $0) } }
+        if disc != nil && misses < Self.missesToDrop {
+            candidate = confirmed ?? found.first
+            return
         }
+        disc = confirmed
+        candidate = confirmed == nil ? found.first : nil
+        misses = 0
     }
 
     private static func same(_ a: FoundDisc, _ b: FoundDisc) -> Bool {
@@ -191,10 +198,10 @@ private struct CircleSearch {
                         let row = min(Int(Double(y) * toDepth), depth.height - 1)
                         let metres = Double(depth.metres[row * depth.width + column])
                         guard metres.isFinite, metres > 0.3 else { continue }
-                        // Al centro il manicotto può essere più vicino della faccia del disco.
+                        // Al centro il manicotto può essere più vicino della faccia, anche di 40 cm: il raggio vero è minore.
                         let expected = radiusTimesMetres / metres
                         var best: Float = 0, bestRadius = 0.0
-                        for radius in sizes where radius >= 0.82 * expected && radius <= 1.15 * expected {
+                        for radius in sizes where radius >= 0.6 * expected && radius <= 1.15 * expected {
                             var sum: Float = 0
                             for a in cosines.indices {
                                 let u = Int(Float(x) + Float(radius) * cosines[a] + 0.5)
