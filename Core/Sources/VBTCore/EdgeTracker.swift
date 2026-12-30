@@ -34,12 +34,21 @@ public struct EdgeTracker {
     private static let guesses = [1, 0.96, 1.04, 0.92, 1.08]
     /// Oltre questo scarto il cerchio trovato non è il bordo del disco. Soglia stimata.
     private static let largestDeviation = 0.1
+    /// Arco minimo per agganciare il disco. Soglia stimata: a bilanciere fermo l'arco reale è tra 0,65 e 0,85.
+    private static let firstArc = 0.5
+    private static let safeArc = 0.6
+    /// Nel primo secondo la ricerca si ripete: se all'inizio il disco era coperto, il cerchio agganciato può essere sbagliato.
+    private static let searchFrames = 60
+    private static let searchInterval = 6
 
     /// Raggio diviso per la lunghezza focale.
     private var radiusPerFx: Double
     private let expectedPerFx: Double
     private var samples: [Double] = []
     private var seen = 0
+    private var acquired = false
+    private let tapX: Double
+    private let tapY: Double
     private var lost = 0
     private var x: Double
     private var y: Double
@@ -52,6 +61,8 @@ public struct EdgeTracker {
     public init(x: Double, y: Double, radius: Double, fx: Double, down: Double = 0) {
         self.x = x
         self.y = y
+        tapX = x
+        tapY = y
         expectedPerFx = radius / fx
         radiusPerFx = expectedPerFx
         let angles = stride(from: -105.0, through: 105, by: 2).map { down + $0 * .pi / 180 }
@@ -67,49 +78,67 @@ public struct EdgeTracker {
     }
 
     public mutating func add(_ image: Luma, fx: Double) -> DiscFix {
-        let radius = radiusPerFx * fx
-        let searching = samples.isEmpty
         seen += 1
-        // Il tocco può essere impreciso; se il disco è perso la ricerca si allarga.
-        let reach = searching ? 0.35 * radius : max(6, min(0.5, 0.1 * Double(1 + lost / 5)) * radius)
-        let px = x + vx, py = y + vy
-        let margin = reach + abs(vx) + abs(vy) + 20 + (searching ? Self.largestDeviation * radius : 0)
-        guard let patch = Patch(image, x: px, y: py, half: radius + margin) else { return miss() }
-
-        let calibrating = samples.count < Self.calibrationFrames && seen <= 3 * Self.calibrationFrames
-        var fit: Fit?
-        if searching && calibrating {
-            for guess in Self.guesses {
-                let r = guess * expectedPerFx * fx
-                let start = coarse(patch, x: px, y: py, radius: r, reach: reach, step: max(2, r / 32))
-                guard let found = refine(patch, x: start.x, y: start.y, radius: r, freeRadius: true),
-                      abs(found.radius / (expectedPerFx * fx) - 1) <= Self.largestDeviation else { continue }
-                if found.arc > fit?.arc ?? 0 { fit = found }
-            }
-        } else {
-            var start = coarse(patch, x: px, y: py, radius: radius, reach: reach, step: max(2, radius / 32))
-            // Quando il disco tocca terra si ferma di colpo: prova anche la posizione precedente.
-            if vx * vx + vy * vy > 16 {
-                let still = coarse(patch, x: x, y: y, radius: radius, reach: reach, step: max(2, radius / 32))
-                if still.score > start.score { start = still }
-            }
-            fit = refine(patch, x: start.x, y: start.y, radius: radius, freeRadius: calibrating)
+        var fit = acquired || seen > Self.searchFrames ? track(image, fx: fx) : nil
+        // La ricerca è lenta: con un arco già ampio non serve.
+        if seen <= Self.searchFrames, seen % Self.searchInterval == 1, fit?.arc ?? 0 < Self.safeArc,
+           let found = search(image, fx: fx), found.arc >= Self.firstArc, found.arc > (fit?.arc ?? 0) + 0.1 {
+            fit = found
+            acquired = false
+            samples = []
         }
         guard let fit, fit.arc >= Self.minimumArc else { return miss() }
 
-        if calibrating, abs(fit.radius / fx / expectedPerFx - 1) <= Self.largestDeviation {
+        if isCalibrating, abs(fit.radius / fx / expectedPerFx - 1) <= Self.largestDeviation {
             samples.append(fit.radius / fx)
             radiusPerFx = samples.sorted()[samples.count / 2]
         }
-        if !searching && lost == 0 {
-            let limit = 0.3 * radius
+        if acquired && lost == 0 {
+            let limit = 0.3 * radiusPerFx * fx
             vx = min(max(fit.x - x, -limit), limit)
             vy = min(max(fit.y - y, -limit), limit)
         }
+        acquired = true
         lost = 0
         x = fit.x
         y = fit.y
         return DiscFix(x: x, y: y, arc: fit.arc)
+    }
+
+    private var isCalibrating: Bool {
+        samples.count < Self.calibrationFrames && seen <= Self.searchFrames + 2 * Self.calibrationFrames
+    }
+
+    /// Cerca il disco attorno alla posizione prevista.
+    private func track(_ image: Luma, fx: Double) -> Fit? {
+        let radius = radiusPerFx * fx
+        // Se il disco è perso la ricerca si allarga.
+        let reach = max(6, min(0.5, 0.1 * Double(1 + lost / 5)) * radius)
+        let px = x + vx, py = y + vy
+        guard let patch = Patch(image, x: px, y: py, half: radius + reach + abs(vx) + abs(vy) + 20) else { return nil }
+        var start = coarse(patch, x: px, y: py, radius: radius, reach: reach, step: max(2, radius / 32))
+        // Quando il disco tocca terra si ferma di colpo: prova anche la posizione precedente.
+        if vx * vx + vy * vy > 16 {
+            let still = coarse(patch, x: x, y: y, radius: radius, reach: reach, step: max(2, radius / 32))
+            if still.score > start.score { start = still }
+        }
+        return refine(patch, x: start.x, y: start.y, radius: radius, freeRadius: isCalibrating)
+    }
+
+    /// Cerca il disco attorno al punto toccato, con raggi diversi: il tocco e la distanza LiDAR possono essere imprecisi.
+    private func search(_ image: Luma, fx: Double) -> Fit? {
+        let expected = expectedPerFx * fx, reach = 0.35 * expected
+        guard let patch = Patch(image, x: tapX, y: tapY, half: (1 + Self.largestDeviation) * expected + reach + 20) else { return nil }
+        var best: Fit?
+        for guess in Self.guesses {
+            let radius = guess * expected
+            let start = coarse(patch, x: tapX, y: tapY, radius: radius, reach: reach, step: max(2, radius / 32))
+            guard let found = refine(patch, x: start.x, y: start.y, radius: radius, freeRadius: true),
+                  abs(found.radius / expected - 1) <= Self.largestDeviation,
+                  hypot(found.x - tapX, found.y - tapY) <= 1.2 * reach else { continue }
+            if found.arc > best?.arc ?? 0 { best = found }
+        }
+        return best
     }
 
     private mutating func miss() -> DiscFix {

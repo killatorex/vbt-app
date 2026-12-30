@@ -132,4 +132,11 @@ final class DiscDepthTests: XCTestCase {
         let grid = DepthGrid(width: 2, height: 2, metres: [1.5, .nan, 2, 3.25], confidence: [2, 0, 1, 2])
         XCTAssertEqual(grid.csv, "1500,0\n2000,3250\n2,0\n1,2\n")
     }
+
+    /// Meno di metà della corona è alla stessa distanza: il punto toccato non è un disco.
+    func testRejectsWhenMostOfTheRingIsElsewhere() throws {
+        let z = (0..<256 * 192).map { Float($0 % 10 < 3 ? 1.6 : 3 + Double($0 % 7)) }
+        let grid = DepthGrid(width: 256, height: 192, metres: z, confidence: nil)
+        XCTAssertFalse(try XCTUnwrap(readDisc(in: grid, atX: 128, y: 96, depthFx: 177)).isPlausible)
+    }
 }

@@ -100,8 +100,12 @@ struct SummaryView: View {
                 } header: {
                     Text("LiDAR")
                 } footer: {
-                    if let ratio = summary.radiusRatio, abs(ratio - 1) > 0.05 {
-                        Text("Scala incerta: l'errore sulla velocità può superare il 5%.").foregroundStyle(.red)
+                    if let ratio = summary.radiusRatio {
+                        if abs(ratio - 1) > 0.05 {
+                            Text("Scala incerta: l'errore sulla velocità può superare il 5%.").foregroundStyle(.red)
+                        }
+                    } else {
+                        Text("Bordo del disco non misurato all'inizio: scala non verificata.").foregroundStyle(.red)
                     }
                 }
                 Section("Video") {

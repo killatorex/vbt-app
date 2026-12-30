@@ -78,4 +78,71 @@ final class EdgeTrackerTests: XCTestCase {
         for _ in 0..<25 { _ = add(image(x: 200, y: 150, radius: 110), to: &tracker) }
         XCTAssertEqual(tracker.radius(fx: 1000), 110, accuracy: 0.7)
     }
+
+    /// Disco grande come a 1,7 m di distanza: lo scarto supera la finestra di ricerca del bordo.
+    func testSearchesRadiusBeyondEdgeWindow() {
+        let side = 520, radius = 175.0
+        var pixels = [UInt8](repeating: 120, count: side * side)
+        for row in 0..<side {
+            for column in 0..<side {
+                let distance = hypot(Double(column) - 260, Double(row) - 260)
+                // Orlo scuro, interno con una corona chiara come i fori del disco.
+                if distance <= radius { pixels[row * side + column] = distance > 0.45 * radius && distance < 0.8 * radius ? 90 : 30 }
+            }
+        }
+        for error in [0.92, 1.08] {
+            var tracker = EdgeTracker(x: 268, y: 252, radius: radius * error, fx: 1000)
+            var fix = DiscFix(x: 0, y: 0, arc: 0)
+            for _ in 0..<25 {
+                fix = pixels.withUnsafeBufferPointer {
+                    tracker.add(Luma(base: $0.baseAddress!, width: side, height: side, bytesPerRow: side), fx: 1000)
+                }
+            }
+            XCTAssertEqual(tracker.radius(fx: 1000), radius, accuracy: 0.7, "errore \(error)")
+            XCTAssertEqual(fix.x, 260, accuracy: 0.6, "errore \(error)")
+        }
+    }
+
+    /// Un braccio o una persona copre il disco all'inizio: il cerchio trovato per caso non deve restare agganciato.
+    func testCoveredStartDoesNotLockWrongCircle() {
+        var wrong = 0
+        for seed in 0..<40 {
+            var random = UInt64(seed + 1)
+            func next(_ n: Int) -> Int {
+                random = random &* 6364136223846793005 &+ 1442695040888963407
+                return Int((random >> 33) % UInt64(n))
+            }
+            // Fondo di rettangoli e dischi casuali, come attrezzi e persone.
+            var clutter = [UInt8](repeating: 120, count: width * height)
+            for k in 0..<30 {
+                let a = next(width), b = next(height), size = 15 + next(70), shade = UInt8(20 + next(200))
+                for row in max(0, b - size)..<min(height, b + size) {
+                    for column in max(0, a - size)..<min(width, a + size)
+                    where k % 2 == 0 || hypot(Double(column - a), Double(row - b)) < Double(size) {
+                        clutter[row * width + column] = shade
+                    }
+                }
+            }
+            var tracker = EdgeTracker(x: 205, y: 145, radius: 82, fx: 1000)
+            for _ in 0..<3 { _ = add(clutter, to: &tracker) }
+            // Poi il disco ricompare davanti allo stesso fondo.
+            let disc = image(x: 200, y: 150, radius: 80)
+            let scene = zip(disc, clutter).map { $0 < 118 ? $0 : $1 }
+            var fix = DiscFix(x: 0, y: 0, arc: 0)
+            for _ in 0..<30 { fix = add(scene, to: &tracker) }
+            // Attrezzi scuri accanto al disco nero spostano il bordo di 1-2 px anche a disco scoperto.
+            if hypot(fix.x - 200, fix.y - 150) > 2 || abs(tracker.radius(fx: 1000) - 80) > 1 { wrong += 1 }
+        }
+        XCTAssertEqual(wrong, 0, "cerchi sbagliati su 40")
+    }
+
+    /// Disco coperto per tutto il primo secondo: va comunque trovato dopo.
+    func testFollowsDiscCoveredForTheFirstSecond() {
+        var tracker = EdgeTracker(x: 200, y: 150, radius: 60, fx: 1000)
+        for _ in 0..<70 { _ = add(image(x: 0, y: 0, radius: 60, hidden: true), to: &tracker) }
+        for k in 0..<60 {
+            let x = 200 - Double(k) * 1.5
+            XCTAssertEqual(add(image(x: x, y: 150, radius: 60), to: &tracker).x, x, accuracy: 0.6)
+        }
+    }
 }

@@ -77,6 +77,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         configuration.frameSemantics = .sceneDepth
         let format = configuration.videoFormat
         queue.async {
+            self.distances = DistanceWindow()
             self.nominalFPS = format.framesPerSecond
             self.resolution = format.imageResolution
             self.liveClock = FrameClock(nominalFPS: Double(format.framesPerSecond))
@@ -176,6 +177,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         let failed = recorder
         let clock = recordingClock
         recorder = nil
+        distances = DistanceWindow()
         failed?.finish { _ in }
         // Dati per risalire alla causa da una schermata.
         let details = [

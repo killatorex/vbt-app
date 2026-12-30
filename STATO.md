@@ -12,25 +12,24 @@ Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e s
 |---|---|
 | Distanza dal LiDAR | Verificata in parte. Su parete: 2,041 m a 2,00 m (+2,05%, fuori da ±1%); 2,998 m a 3,00 m (−0,07%). Una lettura per distanza, causa ignota |
 | Registrazione | Riuscita su iPhone il 29/12: 3743 fotogrammi, circa 62,5 s, 59,9 fps. Persi 5 dalla fotocamera (0,13%), tutti isolati (intervallo massimo 33,3 ms), 0 nel salvataggio. Una sola prova. Con `build-9`: 319 fotogrammi, 0 persi |
-| Compilazione su GitHub | `build-9` pubblicata il 29/12: velocità per le tre alzate e blocco delle misure non plausibili. `build-4` e `build-5` mai pubblicate: nessun Mac libero |
-| Test dei calcoli | 31 su 31 superati (30/12) |
+| Compilazione su GitHub | `build-9` installata. `build-11` in compilazione dal 30/12 sera: controllare che la release esista |
+| Test dei calcoli | 46 su 46 superati (30/12) |
 | Installazione sull'iPhone | `build-9` installata con iloader da PC Windows il 29/12 sera. Firma valida 7 giorni, fino a circa il 5/1/2027 |
-| Calcolo delle velocità | Panca su disco vero (30/12, `build-9`): ripetizioni riconosciute, disco visibile nel 99%, 3952 fotogrammi, 0 persi. Numero di ripetizioni da confermare. Stacco e squat mai provati in palestra |
-| Scala su disco vero | Due distanze (30/12): il bordo è più piccolo del cerchio atteso per 450 mm del 2,9% a 2,652 m e del 3,3% a 1,573 m. Diametro apparente 435–437 mm. Incertezza stimata del fit: da ±0,5% a ±1% |
+| Calcolo delle velocità | Panca su disco vero (30/12, `build-9`): ripetizioni corrette, confermate dall'utente; MCV e ROM uguali al ricalcolo in Python dai CSV. 3952 fotogrammi, 0 persi, 1 senza disco. Stacco e squat mai provati in palestra |
+| Scala su disco vero | Il disco è da 450 mm: confermato di nuovo dall'utente il 30/12, non richiederlo. Il LiDAR legge corto: il bordo è più piccolo dell'atteso del 2,9% a 2,652 m e del 3,3% a 1,573 m. Causa ignota |
 
 ## Prossimo passo
-1. Misurare con il metro il diametro del disco usato il 30/12. Se è circa 436 mm la scala è corretta; se è 450 mm il LiDAR legge corto di circa il 3%.
-2. Controllare la serie di panca con `fotogrammi.csv`, `traccia.csv` e una schermata del video (circa 165 MB stimati, oltre il limite di 100 MB di GitHub): distanza LiDAR stabile a bilanciere fermo e MCV rifatte in Python. Salvarli in `vbt-riferimento/palestra_3012`, dove sono già le schermate.
-3. Provare stacco e squat.
+1. Installare la nuova build con iloader e provare stacco e squat. L'utente non vuole altri test oggi (30/12).
+2. Dalla prossima serie chiedere `fotogrammi.csv`, `traccia.csv` e `lidar.csv`. Salvarli in `vbt-riferimento`, dove c'è già `palestra_3012`.
+3. Con quei dati: misurare l'errore residuo della scala, la vibrazione del telefono e lo spostamento laterale del bilanciere (`disc_mm` in `traccia.csv`).
 
-Da proporre all'utente (serve il suo ok): escludere la zona del manicotto dalla misura della distanza. Con il telefono fuori dall'altezza del bilanciere la distanza oscilla, perché a tratti legge il manicotto (riferito dall'utente).
-
-Codice: `EdgeTracker.swift` (bordo del disco) e `RepAnalysis.swift` (ripetizioni). Sui due video di riferimento coincide con la prova in Python entro 0,007 m/s (`vbt-riferimento/prova_bordo` e `confronto_app`). Se il disco è perso la ricerca del bordo si allarga; oltre 0,1 s la ripetizione è non valida.
+Codice: `EdgeTracker.swift` (bordo del disco) e `RepAnalysis.swift` (ripetizioni). Sui due video di riferimento coincide con la prova in Python entro 0,007 m/s (`vbt-riferimento/prova_bordo` e `confronto_app`). Dal 30/12: distanza = mediana di 1 s sulla corona 40–85% del raggio (manicotto escluso); raggio cercato entro ±10% e ricontrollato nel primo secondo; altezza corretta per l'inclinazione. Se il disco è perso la ricerca del bordo si allarga; oltre 0,1 s la ripetizione è non valida.
 
 Se la firma è scaduta, reinstallare con iloader: https://github.com/killatorex/vbt-app/releases/download/build-9/VBT.ipa
 
 ## In attesa dell'utente
-- Diametro del disco con il metro, ripetizioni eseguite in panca, i due CSV della serie e una schermata dell'inizio del video.
+- Prova della nuova build in palestra: stacco e squat.
+- Perdita di velocità: prima contro ultima ripetizione (attuale) oppure più veloce contro ultima.
 
 ## Processi rimasti aperti
 - Nessuno. Il codice della vecchia prova su Mac (due fotogrammi scambiati) è nella cronologia del ramo `claude/intelligent-ride-q0g0wq`: serve solo se una registrazione si interrompe ancora. Non rilanciarla in automatico.
@@ -45,7 +44,8 @@ Se la firma è scaduta, reinstallare con iloader: https://github.com/killatorex/
 - **Fotogrammi in ritardo:** ARKit a volte consegna un fotogramma dopo quello successivo, senza profondità (visto 1 su 1393). `FrameClock.add` lo scarta e lo conta tra i persi dalla fotocamera: il riepilogo non distingue i due casi. Causa quasi certa dell'interruzione di `build-3`: scriverlo fa fallire il video.
 - **Focale variabile:** `fx` cambia con la messa a fuoco (circa 1336 e 1368 px in due misure del 28/12, +2,4%). Nei calcoli usa `fx` di ogni fotogramma dal CSV, non un valore fisso.
 - **Tracciamento panca:** `track3.py` (immagine campione) sbaglia fino a circa 23 mm. Non usarlo come riferimento. La circonferenza intera non va bene: in alto spunta il disco dietro.
-- **Scala:** il raggio sul bordo è il 2–3% più piccolo di quello atteso dal LiDAR per 450 mm, sui video vecchi e in palestra. Causa ignota.
+- **Vibrazione:** il tocco su Registra fa oscillare il telefono sul treppiede: circa ±4 mm a 4,6 Hz, smorzata in 3 s (serie del 30/12). Per questo servono 3 s di attesa.
+- **Inclinazione del telefono:** corretta con la gravità di ARKit. Senza correzione l'errore calcolato arriva a circa il 3% a 5° e al 7% a 10°. Verificata solo con geometria simulata.
 - **Perdita di velocità:** l'app confronta prima e ultima ripetizione, non la più veloce. Se la prima non è la più veloce, il valore è più basso.
 - **Runner macOS:** quelli di GitHub sono saturi da fine 2026, anche gli Intel. Un job senza passi eseguiti non indica un errore del codice: rilancialo a mano, non in automatico, perché ogni tentativo fallito invia una mail all'utente. La compilazione usa più tipi di Mac in parallelo: guarda se la release esiste, non il colore dell'esecuzione.
 - **Link dell'app:** se due compilazioni si sovrappongono, quella vecchia può uscire dopo e prendere il posto della nuova nel link (successo il 29/12: `releases/latest` scarica `build-8`). Le chat non possono modificare le release: dai all'utente il link diretto alla build. Da correggere in `build.yml` con la prossima modifica al codice.
