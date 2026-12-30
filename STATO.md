@@ -6,7 +6,7 @@ Aggiornato: 30/12/2026. Massimo 60 righe: riscrivi, non accumulare.
 App unica per iPhone 16 Pro. A fine serie mostra velocità media (MCV) per ripetizione, ROM e perdita di velocità. Il LiDAR dà la scala.
 
 ## Dove siamo
-Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e squat. Manca la prova in palestra, su un disco vero.
+Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e squat. Prima prova in palestra il 30/12: panca riuscita. Mancano stacco e squat.
 
 | Parte | Stato |
 |---|---|
@@ -15,21 +15,23 @@ Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e s
 | Compilazione su GitHub | `build-9` pubblicata il 29/12: velocità per le tre alzate e blocco delle misure non plausibili. `build-4` e `build-5` mai pubblicate: nessun Mac libero |
 | Test dei calcoli | 31 su 31 superati (30/12) |
 | Installazione sull'iPhone | `build-9` installata con iloader da PC Windows il 29/12 sera. Firma valida 7 giorni, fino a circa il 5/1/2027 |
-| Calcolo delle velocità | Nell'app per le tre alzate. Prova a casa senza disco (30/12): 319 fotogrammi, 0 persi, nessuna ripetizione, come atteso. Mai provato su un disco vero. Squat: verificato solo con dati simulati |
+| Calcolo delle velocità | Panca su disco vero (30/12, `build-9`): 6 ripetizioni riconosciute, disco visibile nel 99%, 3952 fotogrammi, 0 persi. Numero di ripetizioni da confermare. Stacco e squat mai provati in palestra |
+| Scala su disco vero | Due distanze (30/12): il bordo è più piccolo del cerchio atteso per 450 mm del 2,9% a 2,652 m e del 3,3% a 1,573 m. Diametro apparente 435–437 mm. Incertezza stimata del fit: da ±0,5% a ±1% |
 
 ## Prossimo passo
-Attendere le schermate dell'allenamento con `build-9`, già installata. L'utente ha già le istruzioni: non ripeterle, se non le chiede. All'arrivo controllare, in quest'ordine:
-1. Cerchio giallo sul bordo del disco: dà la verifica della scala.
-2. "Disco visibile" vicino al 100% e numero di ripetizioni corretto.
-3. MCV e ROM plausibili. Se qualcosa non torna, chiedere video, `fotogrammi.csv` e `traccia.csv` di quella serie (File › Sul mio iPhone › VBT) e salvarli in `vbt-riferimento`.
+1. Misurare con il metro il diametro del disco usato il 30/12. Se è circa 436 mm la scala è corretta; se è 450 mm il LiDAR legge corto di circa il 3%.
+2. Controllare la serie di panca con `fotogrammi.csv`, `traccia.csv` e video: distanza LiDAR stabile a bilanciere fermo e MCV rifatte in Python. Salvarli in `vbt-riferimento/palestra_3012`, dove sono già le schermate.
+3. Provare stacco e squat.
 
-Codice: `EdgeTracker.swift` (bordo del disco) e `RepAnalysis.swift` (ripetizioni). Sui due video di riferimento coincide con la prova in Python entro 0,007 m/s (`vbt-riferimento/prova_bordo` e `confronto_app`). **Mai provato su un disco ripreso dall'app.** Se il disco è perso la ricerca del bordo si allarga; oltre 0,1 s la ripetizione è non valida.
+Da proporre all'utente (serve il suo ok): escludere la zona del manicotto dalla misura della distanza. Con il telefono fuori dall'altezza del bilanciere la distanza oscilla, perché a tratti legge il manicotto (riferito dall'utente).
+
+Codice: `EdgeTracker.swift` (bordo del disco) e `RepAnalysis.swift` (ripetizioni). Sui due video di riferimento coincide con la prova in Python entro 0,007 m/s (`vbt-riferimento/prova_bordo` e `confronto_app`). Se il disco è perso la ricerca del bordo si allarga; oltre 0,1 s la ripetizione è non valida.
 
 Se la firma è scaduta, reinstallare con iloader: https://github.com/killatorex/vbt-app/releases/download/build-9/VBT.ipa
 
 ## In attesa dell'utente
-- Schermata dei risultati di una serie, con il numero di build in fondo.
-- A bilanciere fermo: schermata del cerchio giallo sul disco da 450 mm, da due distanze (circa 1 m di differenza). È la verifica decisiva della scala.
+- Diametro del disco misurato con il metro.
+- Numero di ripetizioni eseguite nella serie di panca e file della serie.
 
 ## Processi rimasti aperti
 - Nessuno. Il codice della vecchia prova su Mac (due fotogrammi scambiati) è nella cronologia del ramo `claude/intelligent-ride-q0g0wq`: serve solo se una registrazione si interrompe ancora. Non rilanciarla in automatico.
@@ -44,8 +46,8 @@ Se la firma è scaduta, reinstallare con iloader: https://github.com/killatorex/
 - **Fotogrammi in ritardo:** ARKit a volte consegna un fotogramma dopo quello successivo, senza profondità (visto 1 su 1393). `FrameClock.add` lo scarta e lo conta tra i persi dalla fotocamera: il riepilogo non distingue i due casi. Causa quasi certa dell'interruzione di `build-3`: scriverlo fa fallire il video.
 - **Focale variabile:** `fx` cambia con la messa a fuoco (circa 1336 e 1368 px in due misure del 28/12, +2,4%). Nei calcoli usa `fx` di ogni fotogramma dal CSV, non un valore fisso.
 - **Tracciamento panca:** `track3.py` (immagine campione) sbaglia fino a circa 23 mm. Non usarlo come riferimento. La circonferenza intera non va bene: in alto spunta il disco dietro.
-- **Scala in panca:** il raggio misurato sul bordo è il 2% più piccolo di quello atteso dal LiDAR per 450 mm. Causa ignota: la decide la verifica in palestra.
-- **Prova del bordo:** metodo corretto sugli stessi due video. Va confermato su video nuovi, squat compreso.
+- **Scala:** il raggio sul bordo è il 2–3% più piccolo di quello atteso dal LiDAR per 450 mm, sui video vecchi e in palestra. Causa ignota.
+- **Perdita di velocità:** l'app confronta prima e ultima ripetizione, non la più veloce. Se la prima non è la più veloce, il valore è più basso.
 - **Runner macOS:** quelli di GitHub sono saturi da fine 2026, anche gli Intel. Un job senza passi eseguiti non indica un errore del codice: rilancialo a mano, non in automatico, perché ogni tentativo fallito invia una mail all'utente. La compilazione usa più tipi di Mac in parallelo: guarda se la release esiste, non il colore dell'esecuzione.
 - **Link dell'app:** se due compilazioni si sovrappongono, quella vecchia può uscire dopo e prendere il posto della nuova nel link (successo il 29/12: `releases/latest` scarica `build-8`). Le chat non possono modificare le release: dai all'utente il link diretto alla build. Da correggere in `build.yml` con la prossima modifica al codice.
 - **SideStore:** richiede LocalDevVPN, tolta dall'App Store a dicembre 2026. Per ora si usa iloader via cavo, da ripetere entro 7 giorni.
