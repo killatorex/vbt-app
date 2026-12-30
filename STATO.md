@@ -12,7 +12,7 @@ Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e s
 |---|---|
 | Distanza dal LiDAR | Verificata in parte. Su parete: 2,041 m a 2,00 m (+2,05%, fuori da ±1%); 2,998 m a 3,00 m (−0,07%). Una lettura per distanza, causa ignota |
 | Registrazione | Riuscita su iPhone il 29/12: 3743 fotogrammi, circa 62,5 s, 59,9 fps. Persi 5 dalla fotocamera (0,13%), tutti isolati (intervallo massimo 33,3 ms), 0 nel salvataggio. Una sola prova. Con `build-9`: 319 fotogrammi, 0 persi |
-| Compilazione su GitHub | `build-9` installata. `build-12` pubblicata il 30/12, senza disco automatico. La versione con il disco automatico è in compilazione dal 30/12 sera: controllare l'ultima release |
+| Compilazione su GitHub | `build-9` installata. `build-15` pubblicata e verificata il 30/12: tracciamento corretto, disco automatico, perdita di velocità dalla più veloce. Da installare |
 | Disco trovato senza tocco | Nel codice dal 30/12, mai provato su iPhone. Sui video reali: giusto in 88 fotogrammi su 90, gli altri 2 hanno una persona davanti. Una sola scena con LiDAR vero, mai uno squat. Prove in `vbt-riferimento/prova_automatico/swift` |
 | Test dei calcoli | 61 su 61 superati (30/12) |
 | Installazione sull'iPhone | `build-9` installata con iloader da PC Windows il 29/12 sera. Firma valida 7 giorni, fino a circa il 5/1/2027 |
@@ -29,7 +29,7 @@ Codice: `DiscFinder.swift` (ricerca senza tocco), `EdgeTracker.swift` (bordo del
 Da installare con iloader: https://github.com/killatorex/vbt-app/releases/latest
 
 ## In attesa dell'utente
-- Prova della nuova build in palestra: stacco e squat.
+- Prova di `build-15` in palestra: stacco e squat.
 
 ## Processi rimasti aperti
 - Nessuno. Il codice della vecchia prova su Mac (due fotogrammi scambiati) è nella cronologia del ramo `claude/intelligent-ride-q0g0wq`: serve solo se una registrazione si interrompe ancora. Non rilanciarla in automatico.
