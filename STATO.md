@@ -15,12 +15,12 @@ Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e s
 | Compilazione su GitHub | `build-9` pubblicata il 29/12: velocità per le tre alzate e blocco delle misure non plausibili. `build-4` e `build-5` mai pubblicate: nessun Mac libero |
 | Test dei calcoli | 31 su 31 superati (30/12) |
 | Installazione sull'iPhone | `build-9` installata con iloader da PC Windows il 29/12 sera. Firma valida 7 giorni, fino a circa il 5/1/2027 |
-| Calcolo delle velocità | Panca su disco vero (30/12, `build-9`): 6 ripetizioni riconosciute, disco visibile nel 99%, 3952 fotogrammi, 0 persi. Numero di ripetizioni da confermare. Stacco e squat mai provati in palestra |
+| Calcolo delle velocità | Panca su disco vero (30/12, `build-9`): ripetizioni riconosciute, disco visibile nel 99%, 3952 fotogrammi, 0 persi. Numero di ripetizioni da confermare. Stacco e squat mai provati in palestra |
 | Scala su disco vero | Due distanze (30/12): il bordo è più piccolo del cerchio atteso per 450 mm del 2,9% a 2,652 m e del 3,3% a 1,573 m. Diametro apparente 435–437 mm. Incertezza stimata del fit: da ±0,5% a ±1% |
 
 ## Prossimo passo
 1. Misurare con il metro il diametro del disco usato il 30/12. Se è circa 436 mm la scala è corretta; se è 450 mm il LiDAR legge corto di circa il 3%.
-2. Controllare la serie di panca con `fotogrammi.csv`, `traccia.csv` e video: distanza LiDAR stabile a bilanciere fermo e MCV rifatte in Python. Salvarli in `vbt-riferimento/palestra_3012`, dove sono già le schermate.
+2. Controllare la serie di panca con `fotogrammi.csv`, `traccia.csv` e una schermata del video (circa 165 MB stimati, oltre il limite di 100 MB di GitHub): distanza LiDAR stabile a bilanciere fermo e MCV rifatte in Python. Salvarli in `vbt-riferimento/palestra_3012`, dove sono già le schermate.
 3. Provare stacco e squat.
 
 Da proporre all'utente (serve il suo ok): escludere la zona del manicotto dalla misura della distanza. Con il telefono fuori dall'altezza del bilanciere la distanza oscilla, perché a tratti legge il manicotto (riferito dall'utente).
@@ -30,8 +30,7 @@ Codice: `EdgeTracker.swift` (bordo del disco) e `RepAnalysis.swift` (ripetizioni
 Se la firma è scaduta, reinstallare con iloader: https://github.com/killatorex/vbt-app/releases/download/build-9/VBT.ipa
 
 ## In attesa dell'utente
-- Diametro del disco misurato con il metro.
-- Numero di ripetizioni eseguite nella serie di panca e file della serie.
+- Diametro del disco con il metro, ripetizioni eseguite in panca, i due CSV della serie e una schermata dell'inizio del video.
 
 ## Processi rimasti aperti
 - Nessuno. Il codice della vecchia prova su Mac (due fotogrammi scambiati) è nella cronologia del ramo `claude/intelligent-ride-q0g0wq`: serve solo se una registrazione si interrompe ancora. Non rilanciarla in automatico.
