@@ -8,6 +8,45 @@ on:
 permissions:
   contents: read
 jobs:
+  schermate:
+    # Solo nelle prove su un ramo: fotografa le schermate con dati inventati, per controllare la grafica.
+    # Le immagini finiscono in blob Git senza ramo; lo stato "schermata/..." del commit ne riporta il codice.
+    if: github.ref != 'refs/heads/main'
+    runs-on: macos-26-intel
+    permissions:
+      contents: write
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: repos/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Compila per il simulatore
+        run: |
+          set -o pipefail
+          xcodebuild build -project VBT.xcodeproj -scheme VBT -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning:|BUILD" | sed 's/^\(.*error:\)/::error::\1/'
+      - name: Fotografa
+        run: |
+          id=$(xcrun simctl list devices available | grep -E 'iPhone 1[67] Pro \(' | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" build/sim/Build/Products/Debug-iphonesimulator/VBT.app
+          shot() { # nome, schermata, attesa
+            xcrun simctl launch --terminate-running-process "$id" app.vbt.minima -schermata "$2" -alzata "${4:-bench}"
+            sleep "$3"
+            xcrun simctl io "$id" screenshot "$1.png"
+            jq -n --rawfile c <(base64 -i "$1.png") '{content: $c, encoding: "base64"}' > blob.json
+            sha=$(gh api "$REPO/git/blobs" --input blob.json --jq .sha)
+            gh api "$REPO/statuses/$GITHUB_SHA" -f state=success -f context="schermata/$1" -f description="$sha" --silent
+          }
+          shot cerca cerca 20
+          for s in pronto registra errore risultati non-valida; do shot "$s" "$s" 8; done
+          xcrun simctl ui "$id" content_size accessibility-extra-large
+          shot testo-grande-pronto pronto 8
+          shot testo-grande-risultati risultati 8
   test:
     runs-on: ubuntu-latest
     container: swift:6.1
@@ -36,7 +75,7 @@ jobs:
           xcodebuild build -project VBT.xcodeproj -scheme VBT -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build/dd \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} CODE_SIGNING_ALLOWED=NO \
-            | grep -E "error:|warning:|BUILD"
+            | grep -E "error:|warning:|BUILD" | sed 's/^\(.*error:\)/::error::\1/'
       - name: Crea IPA
         run: |
           mkdir -p build/ipa/Payload

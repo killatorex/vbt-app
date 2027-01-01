@@ -26,9 +26,19 @@ final class CameraUIView: UIView {
         camera.preferredFramesPerSecond = 30
         camera.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(camera)
+        #if targetEnvironment(simulator)
+        // Caso peggiore per la leggibilità: parete chiara.
+        camera.isHidden = true
+        backgroundColor = .lightGray
+        #endif
         ring.fillColor = nil
         ring.strokeColor = UIColor.systemYellow.cgColor
         ring.lineWidth = 2
+        // Contorno scuro: il giallo resta visibile anche su una parete chiara.
+        ring.shadowColor = UIColor.black.cgColor
+        ring.shadowOpacity = 0.9
+        ring.shadowRadius = 1.5
+        ring.shadowOffset = .zero
         layer.addSublayer(ring)
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
     }

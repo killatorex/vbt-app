@@ -10,13 +10,17 @@ struct ContentView: View {
         ZStack {
             CameraView(controller: controller, ringCentre: controller.live.ringCentre, ringRadius: controller.live.ringRadius)
                 .ignoresSafeArea()
-            VStack {
-                readings
+            VStack(spacing: 8) {
+                StatusPanel(controller: controller)
                 Spacer()
-                liftPicker
-                recordButton
+                LiftPicker(lift: $lift)
+                    .disabled(controller.isRecording || controller.isSaving)
+                RecordButton(controller: controller, lift: lift)
             }
-            .padding()
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            // Oltre questa misura il testo coprirebbe il disco.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
         .statusBarHidden()
         .onChange(of: scenePhase, initial: true) { _, phase in
@@ -35,135 +39,146 @@ struct ContentView: View {
             Text(controller.message ?? "")
         }
     }
+}
 
-    private var readings: some View {
+/// Stato della misura: che cosa vede l'app e che cosa deve fare l'utente.
+private struct StatusPanel: View {
+    @ObservedObject var controller: CaptureController
+
+    private struct Status {
+        let title: String
+        let icon: String
+        let colour: Color
+        var hint: String?
+    }
+
+    private var disc: DiscReading? { controller.live.disc }
+
+    private var status: Status {
+        if let disc, !disc.isPlausible {
+            return Status(title: "Misura non affidabile", icon: "exclamationmark.triangle.fill", colour: Theme.bad,
+                          hint: "Tocca di nuovo il disco. Dispersione ±\(disc.spreadMM.text(0)) mm")
+        }
+        if disc != nil, controller.live.scale != nil {
+            if controller.isRecording {
+                return Status(title: "In registrazione", icon: "record.circle.fill", colour: Theme.bad)
+            }
+            return Status(title: "Disco misurato", icon: "checkmark.circle.fill", colour: Theme.good,
+                          hint: controller.isAutomatic && controller.live.ringRadius != nil
+                              ? "Il cerchio giallo è sul tuo disco? Se no, toccalo." : nil)
+        }
+        if controller.hasTarget && controller.live.isMeasuring {
+            return Status(title: "Misura in corso…", icon: "ruler.fill", colour: Theme.warning)
+        }
+        if controller.hasTarget {
+            return Status(title: "Nessuna misura", icon: "exclamationmark.triangle.fill", colour: Theme.bad,
+                          hint: "Tocca di nuovo il disco.")
+        }
+        return Status(title: "Cerco il disco…", icon: "viewfinder", colour: Theme.warning,
+                      hint: "Se non lo trova, tocca il centro del disco.")
+    }
+
+    var body: some View {
+        let status = self.status
         VStack(alignment: .leading, spacing: 4) {
-            if let disc = controller.live.disc, !disc.isPlausible {
-                Text("Misura non affidabile").font(.title2.bold()).foregroundStyle(.red)
-                Text("Tocca di nuovo il disco. Dispersione ±\(disc.spreadMM, specifier: "%.0f") mm")
-            } else if let disc = controller.live.disc, let scale = controller.live.scale {
-                Text("\(disc.distanceMM / 1000, specifier: "%.3f") m").font(.largeTitle.bold())
-                Text("Scala \(scale, specifier: "%.3f") mm/px · dispersione ±\(disc.spreadMM, specifier: "%.0f") mm")
-            } else if controller.hasTarget && controller.live.isMeasuring {
-                Text("Misura in corso…").font(.title2.bold())
-            } else if controller.hasTarget {
-                Text("Nessuna misura").font(.title2.bold())
-                Text("Tocca di nuovo il disco.")
-            } else {
-                Text("Cerco il disco…").font(.title2.bold())
-                Text("Se non lo trova, tocca il centro del disco.")
-            }
-            if controller.hasTarget && !controller.isRecording {
-                if controller.isAutomatic && controller.live.ringRadius != nil {
-                    Text("Il cerchio giallo è sul tuo disco? Se no, toccalo.")
-                } else if !controller.isAutomatic {
-                    Button("Cerca da solo") { controller.searchAgain() }.buttonStyle(.bordered)
+            HStack(alignment: .firstTextBaseline) {
+                Label {
+                    Text(status.title).foregroundStyle(Theme.text)
+                } icon: {
+                    Image(systemName: status.icon).foregroundStyle(status.colour).accessibilityHidden(true)
                 }
+                .font(.headline)
+                Spacer()
+                Text("\(controller.live.fps.text(1)) fps").font(.footnote)
             }
-            Text("\(controller.live.fps, specifier: "%.1f") fps").foregroundStyle(.secondary)
+            if let disc, disc.isPlausible, let scale = controller.live.scale {
+                Text("\((disc.distanceMM / 1000).text(3)) m")
+                    .font(.system(.largeTitle).weight(.bold).width(.condensed))
+                    .foregroundStyle(Theme.text)
+                    .accessibilityLabel("Distanza del disco \((disc.distanceMM / 1000).text(3)) metri")
+                Text("Scala \(scale.text(3)) mm/px · dispersione ±\(disc.spreadMM.text(0)) mm").font(.footnote)
+            }
+            if let hint = status.hint {
+                Text(hint).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            }
+            if controller.hasTarget && !controller.isRecording && !controller.isAutomatic {
+                Button { controller.searchAgain() } label: {
+                    Label("Cerca da solo", systemImage: "viewfinder")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.text)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .background(Theme.track, in: RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(PressStyle())
+                .padding(.top, 4)
+            }
         }
         .monospacedDigit()
+        .foregroundStyle(Theme.mutedText)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    private var liftPicker: some View {
-        Picker("Alzata", selection: $lift) {
-            Text("Panca").tag(Lift.bench)
-            Text("Stacco").tag(Lift.deadlift)
-            Text("Squat").tag(Lift.squat)
-        }
-        .pickerStyle(.segmented)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
-        .disabled(controller.isRecording || controller.isSaving)
-    }
-
-    private var recordButton: some View {
-        Button {
-            controller.isRecording ? controller.stopRecording() : controller.startRecording(lift: lift)
-        } label: {
-            Text(controller.isSaving ? "Salvataggio…" : controller.isRecording ? "Stop" : "Registra")
-                .font(.title2.bold())
-                .frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .buttonStyle(.borderedProminent)
-        .tint(controller.isRecording ? .red : .blue)
-        .disabled(controller.isSaving || (!controller.isRecording && controller.live.disc?.isPlausible != true))
+        .padding(16)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 20))
     }
 }
 
-struct SummaryView: View {
-    let summary: SetSummary
-    @Environment(\.dismiss) private var dismiss
+/// Selettore più alto di quello di sistema: si tocca bene anche con le mani sudate.
+private struct LiftPicker: View {
+    @Binding var lift: Lift
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        NavigationStack {
-            List {
-                results
-                Section {
-                    LabeledContent("Distanza del disco", value: summary.disc.map { String(format: "%.3f m", $0.distanceMM / 1000) } ?? "nessuna misura")
-                    LabeledContent("Scala", value: summary.scale.map { String(format: "%.3f mm/px", $0) } ?? "nessuna misura")
-                    LabeledContent("Diametro misurato", value: summary.radiusRatio.map { String(format: "%.0f mm su 450", 450 * $0) } ?? "nessuna misura")
-                } header: {
-                    Text("LiDAR")
-                } footer: {
-                    if let ratio = summary.radiusRatio {
-                        if abs(ratio - 1) > 0.05 {
-                            Text("Scala incerta: l'errore sulla velocità può superare il 5%.").foregroundStyle(.red)
-                        }
-                    } else {
-                        Text("Bordo del disco non misurato all'inizio: scala non verificata.").foregroundStyle(.red)
-                    }
+        HStack(spacing: 4) {
+            ForEach(Lift.allCases, id: \.self) { option in
+                let selected = option == lift
+                Button { lift = option } label: {
+                    Text(option.name)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .foregroundStyle(selected ? Theme.background : Theme.text)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(selected ? Theme.text : .clear, in: RoundedRectangle(cornerRadius: 12))
+                        .contentShape(Rectangle())
                 }
-                Section("Video") {
-                    LabeledContent("Formato", value: "\(summary.resolution), \(summary.nominalFPS) fps")
-                    LabeledContent("Fps effettivi", value: String(format: "%.1f", summary.effectiveFPS))
-                    LabeledContent("Fotogrammi salvati", value: "\(summary.written)")
-                    LabeledContent("Persi dalla fotocamera", value: "\(summary.missedByCamera)")
-                    LabeledContent("Persi nel salvataggio", value: "\(summary.skippedByWriter)")
-                    LabeledContent("Intervallo massimo", value: String(format: "%.1f ms", summary.longestGapMS))
-                }
-                Section {
-                    LabeledContent("Cartella", value: summary.folder)
-                    LabeledContent("Versione", value: "build-\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?")")
-                } footer: {
-                    Text("In File › Sul mio iPhone › VBT.")
-                }
+                .buttonStyle(PressStyle())
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
-            .navigationTitle("Serie salvata")
-            .toolbar { Button("Fine") { dismiss() } }
         }
+        .opacity(isEnabled ? 1 : 0.5)
+        .padding(4)
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+private struct RecordButton: View {
+    @ObservedObject var controller: CaptureController
+    let lift: Lift
+
+    private var isEnabled: Bool {
+        !controller.isSaving && (controller.isRecording || controller.live.disc?.isPlausible == true)
     }
 
-    private var results: some View {
-        Section {
-            ForEach(Array(summary.reps.enumerated()), id: \.offset) { index, rep in
-                LabeledContent {
-                    VStack(alignment: .trailing) {
-                        if rep.reliable {
-                            Text(String(format: "%.2f m/s", rep.mcv)).font(.title2.bold()).foregroundStyle(.primary)
-                            Text(String(format: "ROM %.2f m", rep.romMetres))
-                        } else {
-                            Text("Non valida: disco coperto").foregroundStyle(.red)
-                        }
-                    }
-                    .monospacedDigit()
-                } label: {
-                    Text("Rep \(index + 1)").font(.title3)
+    var body: some View {
+        Button {
+            controller.isRecording ? controller.stopRecording() : controller.startRecording(lift: lift)
+        } label: {
+            HStack(spacing: 8) {
+                if controller.isSaving {
+                    ProgressView().tint(Theme.mutedText)
+                    Text("Salvataggio…")
+                } else {
+                    Image(systemName: controller.isRecording ? "stop.fill" : "record.circle").accessibilityHidden(true)
+                    Text(controller.isRecording ? "Stop" : "Registra")
                 }
             }
-            if let loss = velocityLoss(summary.reps), summary.reps.allSatisfy(\.reliable) {
-                LabeledContent("Perdita di velocità", value: String(format: "%.0f%%", loss)).font(.headline)
-            }
-        } header: {
-            Text("Velocità media concentrica")
-        } footer: {
-            if summary.reps.isEmpty {
-                Text(verbatim: "Nessuna ripetizione riconosciuta. Disco visibile nel \(Int(summary.visible * 100))% dei fotogrammi.")
-            } else {
-                Text(verbatim: "Disco visibile nel \(Int(summary.visible * 100))% dei fotogrammi. Dati in prova.")
-            }
+            .font(.title2.bold())
+            .foregroundStyle(!isEnabled ? Theme.mutedText : controller.isRecording ? .white : Theme.onPrimary)
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .background(!isEnabled ? Theme.track : controller.isRecording ? Theme.stop : Theme.primary,
+                        in: RoundedRectangle(cornerRadius: 20))
         }
+        .buttonStyle(PressStyle())
+        .disabled(!isEnabled)
     }
 }

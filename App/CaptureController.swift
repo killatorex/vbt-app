@@ -79,11 +79,16 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         super.init()
         session.delegate = self
         session.delegateQueue = queue
+        #if targetEnvironment(simulator)
+        showSample(UserDefaults.standard.string(forKey: "schermata") ?? "")
+        #endif
     }
 
     func start() {
         guard ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) else {
+            #if !targetEnvironment(simulator)
             message = "Questo dispositivo non ha il LiDAR."
+            #endif
             return
         }
         let configuration = ARWorldTrackingConfiguration()
@@ -382,6 +387,48 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         return readDisc(in: grid, atX: point.x * Double(grid.width), y: point.y * Double(grid.height), depthFx: fx)
     }
 }
+
+#if targetEnvironment(simulator)
+/// Il simulatore non ha fotocamera né LiDAR: mostra schermate con dati inventati, per controllare la grafica.
+/// Non fa parte dell'app per iPhone.
+private extension CaptureController {
+    func showSample(_ screen: String) {
+        let disc = DiscReading(distanceMM: 2000, spreadMM: 20, pixels: 500)
+        live.fps = 60
+        switch screen {
+        case "pronto", "registra", "risultati", "non-valida":
+            hasTarget = true
+            isRecording = screen == "registra"
+            live = LiveReading(disc: disc, scale: 1.5, fps: 60, ringCentre: CGPoint(x: 200, y: 460), ringRadius: 120)
+        case "errore":
+            hasTarget = true
+            isAutomatic = false
+            live = LiveReading(disc: DiscReading(distanceMM: 2000, spreadMM: 90, pixels: 500), scale: 1.5, fps: 60,
+                               ringCentre: CGPoint(x: 200, y: 460))
+        default: break
+        }
+        guard screen == "risultati" || screen == "non-valida" else { return }
+        var track = HeightTrack()
+        var time = 0.0
+        func move(from a: Double, to b: Double, seconds: Double, hidden: Bool = false) {
+            for i in 0..<Int(seconds * 60) {
+                let height = a + (b - a) * (1 - cos(.pi * Double(i) / (seconds * 60))) / 2
+                track.add(time: time, heightMM: hidden && i % 3 == 0 ? nil : height)
+                time += 1 / 60
+            }
+        }
+        for (i, seconds) in [1.05, 1.0, 1.1, 1.2, 1.35].enumerated() {
+            move(from: 400, to: 400, seconds: 1)
+            move(from: 400, to: 0, seconds: 1.5)
+            move(from: 0, to: 400, seconds: seconds, hidden: screen == "non-valida" && i == 2)
+        }
+        move(from: 400, to: 400, seconds: 1)
+        summary = SetSummary(folder: "Serie_2000-01-01_00-00-00", written: 1000, missedByCamera: 0, skippedByWriter: 0,
+                             effectiveFPS: 60, longestGapMS: 16.7, nominalFPS: 60, resolution: "1920 × 1440",
+                             disc: disc, scale: 1.5, radiusRatio: screen == "risultati" ? 1 : 0.9, reps: track.reps(.bench), visible: 1)
+    }
+}
+#endif
 
 private extension DepthGrid {
     init?(_ depth: ARDepthData) {
