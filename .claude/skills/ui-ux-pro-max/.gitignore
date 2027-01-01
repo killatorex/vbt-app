@@ -1,0 +1,2 @@
+# Le tabelle della skill sono CSV: il .gitignore del progetto li esclude.
+!*.csv

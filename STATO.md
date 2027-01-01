@@ -24,12 +24,11 @@ Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e s
 Attendere la prova di `build-19` in palestra: una serie di stacco e una di squat. L'utente ha già le istruzioni: non ripeterle, se non le chiede. Quando arrivano i file, segui la sezione 7 dell'handover completo.
 
 **Handover completo:** `vbt-riferimento/verifiche_3012/HANDOVER_2026-12-30.md` (privato: collegalo con `add_repo`). Contiene risultati, revisioni, limiti e script.
-
 Codice: `DiscFinder.swift` (ricerca senza tocco), `EdgeTracker.swift` (bordo del disco) e `RepAnalysis.swift` (ripetizioni). Sui due video di riferimento coincide con la prova in Python entro 0,007 m/s (`vbt-riferimento/prova_bordo` e `confronto_app`). Dal 30/12: distanza = mediana di 1 s sulla corona 40–85% del raggio (manicotto escluso); raggio cercato entro ±10% e ricontrollato nel primo secondo; altezza corretta per l'inclinazione. Se il disco è perso la ricerca del bordo si allarga; oltre 0,1 s la ripetizione è non valida.
-
 Da installare con iloader, sopra la versione attuale (eliminando l'app si perdono le registrazioni): https://github.com/killatorex/vbt-app/releases/download/build-19/VBT.ipa
 
 ## In attesa dell'utente
+- Scegliere la nuova icona (bilanciere che flette): va nella prossima build, non serve una build solo per lei.
 - Installare `build-19`, poi una serie di stacco e una di squat.
 - Per ogni serie: schermata dei risultati, `fotogrammi.csv`, `traccia.csv`, `lidar.csv` e se il cerchio è comparso da solo sul disco giusto.
 
@@ -41,6 +40,7 @@ Da installare con iloader, sopra la versione attuale (eliminando l'app si perdon
 - **Fine serie, a test conclusi:** video analizzato con scelta di salvataggio in Galleria, poi eliminazione di video originale e CSV (vedi `DECISIONI.md`).
 
 ## Trappole note
+- **Skill `ui-ux-pro-max`:** copiata in `.claude/skills` l'1/1/2027 dal repository omonimo di nextlevelbuilder, versione 2.15.0, licenza MIT, senza i test.
 - **Schermate di prova:** avvia "Compila app" a mano su un ramo. Le immagini sono blob Git: il codice è negli stati `schermata/...` del commit. Servono circa 20 minuti. Artefatti e log di GitHub non sono scaricabili dalla chat.
 - **Tempi:** `rgb.mp4` di Stray Scanner non contiene i tempi reali. Usa `odometry.csv`; il video parte un fotogramma dopo. Effetto sulla MCV: fino a circa 1,5%. La nostra app salva i tempi reali.
 - **Misura non plausibile:** oltre ±50 mm di dispersione Registra è disattivato (dal 29/12, da `build-9`). Soglia stimata: se blocca dischi validi, rivederla.
