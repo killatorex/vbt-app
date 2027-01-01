@@ -1,6 +1,6 @@
 # Stato del progetto
 
-Aggiornato: 30/12/2026. Massimo 60 righe: riscrivi, non accumulare.
+Aggiornato: 1/1/2027. Massimo 60 righe: riscrivi, non accumulare.
 
 ## Obiettivo
 App unica per iPhone 16 Pro. A fine serie mostra velocità media (MCV) per ripetizione, ROM e perdita di velocità. Il LiDAR dà la scala.
@@ -18,9 +18,10 @@ Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e s
 | Installazione sull'iPhone | `build-9` installata con iloader da PC Windows il 29/12 sera. Firma valida 7 giorni, fino a circa il 5/1/2027 |
 | Calcolo delle velocità | Panca su disco vero (30/12, `build-9`): ripetizioni corrette, confermate dall'utente; MCV e ROM uguali al ricalcolo in Python dai CSV. 3952 fotogrammi, 0 persi, 1 senza disco. Stacco e squat mai provati in palestra |
 | Scala su disco vero | Problema aperto. Il disco è da 450 mm: confermato di nuovo dall'utente il 30/12, non richiederlo. Il bordo è più piccolo dell'atteso del 2,9% a 2,652 m e del 3,3% a 1,573 m: il LiDAR sembra leggere corto. Causa ignota |
+| Grafica | Rifatta l'1/1 sul ramo `claude/lucid-dijkstra-imnsh0`, non ancora su `main`: l'utente deve approvarla. Compila; schermate controllate nel simulatore, mai su iPhone. Misure e calcoli invariati |
 
 ## Prossimo passo
-Attendere la prova di `build-15` in palestra: una serie di stacco e una di squat. L'utente ha già le istruzioni: non ripeterle, se non le chiede. Quando arrivano i file, segui la sezione 7 dell'handover completo.
+Se l'utente approva la grafica, portarla su `main` e usare la nuova build al posto di `build-15`. Poi attendere la prova in palestra: una serie di stacco e una di squat. L'utente ha già le istruzioni: non ripeterle, se non le chiede. Quando arrivano i file, segui la sezione 7 dell'handover completo.
 
 **Handover completo:** `vbt-riferimento/verifiche_3012/HANDOVER_2026-12-30.md` (privato: collegalo con `add_repo`). Contiene risultati, revisioni, limiti e script.
 
@@ -40,6 +41,7 @@ Da installare con iloader, sopra la versione attuale (eliminando l'app si perdon
 - **Fine serie, a test conclusi:** video analizzato con scelta di salvataggio in Galleria, poi eliminazione di video originale e CSV (vedi `DECISIONI.md`).
 
 ## Trappole note
+- **Schermate di prova:** avvia "Compila app" a mano su un ramo. Le immagini sono blob Git: il codice è negli stati `schermata/...` del commit. Servono circa 20 minuti. Artefatti e log di GitHub non sono scaricabili dalla chat.
 - **Tempi:** `rgb.mp4` di Stray Scanner non contiene i tempi reali. Usa `odometry.csv`; il video parte un fotogramma dopo. Effetto sulla MCV: fino a circa 1,5%. La nostra app salva i tempi reali.
 - **Misura non plausibile:** oltre ±50 mm di dispersione Registra è disattivato (dal 29/12, da `build-9`). Soglia stimata: se blocca dischi validi, rivederla.
 - **Fotogrammi in ritardo:** ARKit a volte consegna un fotogramma dopo quello successivo, senza profondità (visto 1 su 1393). `FrameClock.add` lo scarta e lo conta tra i persi dalla fotocamera: il riepilogo non distingue i due casi. Causa quasi certa dell'interruzione di `build-3`: scriverlo fa fallire il video.
@@ -53,8 +55,6 @@ Da installare con iloader, sopra la versione attuale (eliminando l'app si perdon
 - **iloader:** l'errore -29004 è un rifiuto di Apple all'accesso, segnalato dal 20/12/2026 circa. Rimedi riferiti dagli utenti, non ufficiali: "Resetta stato anisette", poi riprovare. Installazione riuscita il 28/12 senza questo errore.
 
 ## Dati fuori da questo repository
-Script Python di riferimento, misure e video: 3 zip dell'utente (`VBT_parte1_base`, `VBT_parte2_video_panca`, `VBT_parte3_video_stacco`). Non caricarli qui.
-
-- Sono in `killatorex/vbt-riferimento` (privato), caricati e verificati il 29/12. Collegalo con `add_repo`. Non chiedere più i file all'utente.
+- Script Python di riferimento, misure e video (3 zip dell'utente) sono in `killatorex/vbt-riferimento` (privato), caricati e verificati il 29/12. Collegalo con `add_repo`. Non chiedere più i file all'utente.
 - `verifica.py` ripete i calcoli correttamente (24/12 e 29/12, Linux).
 - In `requirements.txt` la versione di OpenCV è errata: installa `opencv-contrib-python-headless==5.1.0.95`. Il file non è ancora corretto.

@@ -65,7 +65,7 @@ private struct StatusPanel: View {
             }
             return Status(title: "Disco misurato", icon: "checkmark.circle", colour: Theme.good,
                           hint: controller.isAutomatic && controller.live.ringRadius != nil
-                              ? "Il cerchio arancione è sul tuo disco? Se no, toccalo." : nil)
+                              ? "Disco sbagliato? Tocca quello giusto." : nil)
         }
         if controller.hasTarget && controller.live.isMeasuring {
             return Status(title: "Misura in corso…", icon: "ruler", colour: Theme.mutedText)
