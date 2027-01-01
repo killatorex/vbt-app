@@ -23,6 +23,6 @@ Sposta il telefono solo a registrazione ferma. Se hai indicato il disco con un t
 - `Core/`: calcoli, senza dipendenze da iOS. Test: `cd Core && swift test`.
 - `App/`: fotocamera, registrazione e schermate.
 - `project.yml`: progetto Xcode, generato con XcodeGen.
-- `.github/workflows/build.yml`: test e IPA senza firma a ogni push su `main`.
+- `.github/workflows/build.yml`: test e IPA senza firma a ogni push su `main`. Avviato a mano su un ramo, fotografa anche le schermate nel simulatore, con dati inventati.
 
 Non caricare video o dati di allenamento: `.gitignore` esclude `.mov`, `.mp4` e `.csv`.
