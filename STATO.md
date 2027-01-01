@@ -18,7 +18,7 @@ Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e s
 | Installazione sull'iPhone | `build-9` installata con iloader da PC Windows il 29/12 sera. Firma valida 7 giorni, fino a circa il 5/1/2027 |
 | Calcolo delle velocità | Panca su disco vero (30/12, `build-9`): ripetizioni corrette, confermate dall'utente; MCV e ROM uguali al ricalcolo in Python dai CSV. 3952 fotogrammi, 0 persi, 1 senza disco. Stacco e squat mai provati in palestra |
 | Scala su disco vero | Problema aperto. Il disco è da 450 mm: confermato di nuovo dall'utente il 30/12, non richiederlo. Il bordo è più piccolo dell'atteso del 2,9% a 2,652 m e del 3,3% a 1,573 m: il LiDAR sembra leggere corto. Causa ignota |
-| Grafica | Rifatta l'1/1 e approvata dall'utente. In `build-19`, che contiene anche tutto `build-15`. Controllata nel simulatore, mai su iPhone. Il cerchio sul disco ora è arancione: verificare che si veda bene. Misure e calcoli invariati |
+| Grafica | Rifatta l'1/1 e approvata dall'utente. In `build-19`, che contiene anche tutto `build-15`. Controllata nel simulatore, mai su iPhone. Il cerchio sul disco ora è arancione: verificare che si veda bene. Misure e calcoli invariati. La nuova icona (bilanciere) è su `main` ma non in `build-19`: entra nella prossima build |
 
 ## Prossimo passo
 Attendere la prova di `build-19` in palestra: una serie di stacco e una di squat. L'utente ha già le istruzioni: non ripeterle, se non le chiede. Quando arrivano i file, segui la sezione 7 dell'handover completo.
@@ -28,7 +28,6 @@ Codice: `DiscFinder.swift` (ricerca senza tocco), `EdgeTracker.swift` (bordo del
 Da installare con iloader, sopra la versione attuale (eliminando l'app si perdono le registrazioni): https://github.com/killatorex/vbt-app/releases/download/build-19/VBT.ipa
 
 ## In attesa dell'utente
-- Scegliere la nuova icona (bilanciere che flette): va nella prossima build, non serve una build solo per lei.
 - Installare `build-19`, poi una serie di stacco e una di squat.
 - Per ogni serie: schermata dei risultati, `fotogrammi.csv`, `traccia.csv`, `lidar.csv` e se il cerchio è comparso da solo sul disco giusto.
 

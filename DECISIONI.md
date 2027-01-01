@@ -24,3 +24,4 @@ Una riga per decisione. Non riaprire una decisione senza un fatto nuovo.
 | 30/12/2026 | Perdita di velocità: dalla ripetizione più veloce all'ultima | Scelta dell'utente. Se la prima non è la più veloce, il confronto con la prima la sottostima. I valori precedenti non sono confrontabili |
 | 30/12/2026 | Disco trovato senza tocco. I 450 mm servono solo a riconoscerlo; il tocco resta per correggere | Richiesta dell'utente. La scala resta quella del LiDAR |
 | 1/1/2027 | Grafica: tema scuro fisso, un solo accento arancione (cerchio sul disco, Registra, ripetizione più veloce); regole e palette da `nextlevelbuilder/ui-ux-pro-max-skill`, rifinitura con `unslop` | Richiesta dell'utente. Niente vibrazione al tocco: farebbe oscillare il telefono sul treppiede |
+| 1/1/2027 | Icona: bilanciere che flette, variante "asta lunga". Sorgente in `grafica/icona.svg` | Scelta dell'utente: la precedente sembrava il simbolo della rete dati |
