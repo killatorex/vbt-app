@@ -45,10 +45,12 @@ jobs:
             gh api "$REPO/statuses/$GITHUB_SHA" -f state=success -f context="schermata/$1" -f description="$sha" --silent
           }
           shot cerca cerca 20
-          for s in pronto registra errore risultati non-valida; do shot "$s" "$s" 8; done
+          for s in pronto registra errore risultati non-valida; do shot "$s" "$s" 12; done
           xcrun simctl ui "$id" content_size accessibility-extra-large
           shot testo-grande-pronto pronto 8
           shot testo-grande-risultati risultati 8
+          xcrun simctl ui "$id" content_size extra-small
+          shot testo-piccolo-risultati risultati 8
   test:
     runs-on: ubuntu-latest
     container: swift:6.1

@@ -21,6 +21,7 @@ struct SummaryView: View {
                 .listRowSeparatorTint(Theme.raised)
             }
             .listSectionSpacing(16)
+            .contentMargins(.top, 8, for: .scrollContent)
             .scrollContentBackground(.hidden)
             .background(Theme.background)
             .foregroundStyle(Theme.text)
@@ -59,16 +60,11 @@ struct SummaryView: View {
                     .accessibilityElement(children: .combine)
                 }
                 if let scaleWarning {
-                    Label {
-                        Text(scaleWarning)
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.bad).accessibilityHidden(true)
-                    }
-                    .font(.subheadline)
+                    WarningText(scaleWarning).font(.subheadline)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
+            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
             .listRowBackground(Color.clear)
         }
     }
@@ -152,19 +148,19 @@ private struct RepRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text("Rep \(number)").font(.subheadline).foregroundStyle(Theme.mutedText)
-                if rep.reliable {
-                    Text("\(rep.mcv.text(2)) m/s").font(.system(.title2).weight(.semibold).width(.condensed))
-                    if rep.mcv == fastest {
-                        Text("più veloce").font(.footnote).foregroundStyle(Theme.mutedText)
-                    }
+            // Con i caratteri grandi i valori vanno uno sotto l'altro.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    name
+                    values
                     Spacer(minLength: 0)
-                    Text("ROM \(rep.romMetres.text(2)) m").font(.subheadline).foregroundStyle(Theme.mutedText)
-                } else {
-                    Label("Non valida: disco coperto", systemImage: "exclamationmark.triangle")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Theme.bad)
+                    rom
+                }
+                .lineLimit(1)
+                VStack(alignment: .leading, spacing: 4) {
+                    name
+                    values
+                    rom
                 }
             }
             .monospacedDigit()
@@ -180,6 +176,41 @@ private struct RepRow: View {
             }
         }
         .padding(.vertical, 4)
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .accessibilityElement(children: .combine)
+    }
+
+    private var name: some View {
+        Text("Rep \(number)").font(.subheadline).foregroundStyle(Theme.mutedText)
+    }
+
+    @ViewBuilder private var values: some View {
+        if rep.reliable {
+            Text("\(rep.mcv.text(2)) m/s").font(.system(.title2).weight(.semibold).width(.condensed))
+            if rep.mcv == fastest {
+                Text("più veloce").font(.footnote).foregroundStyle(Theme.mutedText)
+            }
+        } else {
+            WarningText("Non valida: disco coperto").font(.subheadline)
+        }
+    }
+
+    @ViewBuilder private var rom: some View {
+        if rep.reliable {
+            Text("ROM \(rep.romMetres.text(2)) m").font(.subheadline).foregroundStyle(Theme.mutedText)
+        }
+    }
+}
+
+private struct WarningText: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.bad).accessibilityHidden(true)
+            Text(text)
+        }
     }
 }
