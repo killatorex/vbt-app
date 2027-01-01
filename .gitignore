@@ -8,3 +8,4 @@ build/
 *.mov
 *.mp4
 *.csv
+.unslop-anything/

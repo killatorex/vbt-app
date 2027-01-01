@@ -6,7 +6,7 @@ A fine serie mostra velocità media concentrica (MCV) e ROM di ogni ripetizione,
 
 ## Uso
 1. Metti l'iPhone in verticale sul treppiede.
-2. Inquadra il disco da 450 mm. L'app lo trova da sola e lo indica con il cerchio giallo. Se il cerchio è su un altro disco, o non compare, tocca il centro di quello giusto.
+2. Inquadra il disco da 450 mm. L'app lo trova da sola e lo indica con il cerchio arancione. Se il cerchio è su un altro disco, o non compare, tocca il centro di quello giusto.
 3. Scegli Panca, Stacco o Squat.
 4. Con il bilanciere fermo, premi Registra. Tieni il bilanciere fermo per 3 secondi: il tocco sullo schermo fa vibrare il telefono, e l'app misura il raggio del disco.
 5. A fine serie premi Stop e leggi i risultati.

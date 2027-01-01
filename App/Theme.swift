@@ -1,23 +1,25 @@
 import SwiftUI
 import VBTCore
 
-/// Colori e forme dell'app. Palette "Fitness/Gym" di UI UX Pro Max su fondo quasi nero, per leggere in palestra.
+/// Colori dell'app: grigi da gomma e acciaio, un solo accento. L'arancione viene dalla palette "Fitness/Gym" di UI UX Pro Max
+/// e segna il disco, il pulsante Registra e la ripetizione più veloce.
 enum Theme {
-    static let background = Color(hex: 0x0B0E14)
-    static let card = Color(hex: 0x161B24)
-    static let track = Color(hex: 0x2A3240)
-    static let text = Color(hex: 0xF8FAFC)
-    static let mutedText = Color(hex: 0xCBD5E1)
-    static let primary = Color(hex: 0xF97316)
-    static let onPrimary = Color(hex: 0x0F172A)
-    /// Arancione più scuro per le barre, dove il colore copre superfici sottili.
-    static let bar = Color(hex: 0xF06A12)
-    static let good = Color(hex: 0x22C55E)
-    static let warning = Color(hex: 0xFBBF24)
-    static let bad = Color(hex: 0xF87171)
+    static let background = Color(hex: 0x0F0F10)
+    static let card = Color(hex: 0x19191B)
+    static let raised = Color(hex: 0x2C2C2F)
+    static let text = Color(hex: 0xEDEDED)
+    static let mutedText = Color(hex: 0xB4B4BA)
+    static let accent = Color(hex: 0xF97316)
+    static let onAccent = Color(hex: 0x171717)
+    /// Ripetizioni diverse dalla più veloce.
+    static let bar = Color(hex: 0x85858B)
+    static let good = Color(hex: 0x4CC38A)
+    static let bad = Color(hex: 0xF2777B)
     static let stop = Color(hex: 0xDC2626)
     /// Sopra l'immagine della fotocamera: abbastanza scuro da leggere anche con una parete bianca dietro.
-    static let panel = Color(hex: 0x0B0E14, opacity: 0.86)
+    static let panel = Color(hex: 0x0F0F10, opacity: 0.86)
+    /// Cerchio disegnato sul disco.
+    static let ring = UIColor(accent)
 }
 
 private extension Color {

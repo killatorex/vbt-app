@@ -32,9 +32,9 @@ final class CameraUIView: UIView {
         backgroundColor = .lightGray
         #endif
         ring.fillColor = nil
-        ring.strokeColor = UIColor.systemYellow.cgColor
+        ring.strokeColor = Theme.ring.cgColor
         ring.lineWidth = 2
-        // Contorno scuro: il giallo resta visibile anche su una parete chiara.
+        // Contorno scuro: il cerchio resta visibile anche su una parete chiara.
         ring.shadowColor = UIColor.black.cgColor
         ring.shadowOpacity = 0.9
         ring.shadowRadius = 1.5

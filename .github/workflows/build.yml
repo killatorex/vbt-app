@@ -13,12 +13,14 @@ jobs:
     # Le immagini finiscono in blob Git senza ramo; lo stato "schermata/..." del commit ne riporta il codice.
     if: github.ref != 'refs/heads/main'
     runs-on: macos-26-intel
+    timeout-minutes: 40
     permissions:
       contents: write
       statuses: write
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: repos/${{ github.repository }}
+      HOMEBREW_NO_AUTO_UPDATE: 1
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen

@@ -56,25 +56,25 @@ private struct StatusPanel: View {
 
     private var status: Status {
         if let disc, !disc.isPlausible {
-            return Status(title: "Misura non affidabile", icon: "exclamationmark.triangle.fill", colour: Theme.bad,
+            return Status(title: "Misura non affidabile", icon: "exclamationmark.triangle", colour: Theme.bad,
                           hint: "Tocca di nuovo il disco. Dispersione ±\(disc.spreadMM.text(0)) mm")
         }
         if disc != nil, controller.live.scale != nil {
             if controller.isRecording {
-                return Status(title: "In registrazione", icon: "record.circle.fill", colour: Theme.bad)
+                return Status(title: "In registrazione", icon: "record.circle", colour: Theme.bad)
             }
-            return Status(title: "Disco misurato", icon: "checkmark.circle.fill", colour: Theme.good,
+            return Status(title: "Disco misurato", icon: "checkmark.circle", colour: Theme.good,
                           hint: controller.isAutomatic && controller.live.ringRadius != nil
-                              ? "Il cerchio giallo è sul tuo disco? Se no, toccalo." : nil)
+                              ? "Il cerchio arancione è sul tuo disco? Se no, toccalo." : nil)
         }
         if controller.hasTarget && controller.live.isMeasuring {
-            return Status(title: "Misura in corso…", icon: "ruler.fill", colour: Theme.warning)
+            return Status(title: "Misura in corso…", icon: "ruler", colour: Theme.mutedText)
         }
         if controller.hasTarget {
-            return Status(title: "Nessuna misura", icon: "exclamationmark.triangle.fill", colour: Theme.bad,
+            return Status(title: "Nessuna misura", icon: "exclamationmark.triangle", colour: Theme.bad,
                           hint: "Tocca di nuovo il disco.")
         }
-        return Status(title: "Cerco il disco…", icon: "viewfinder", colour: Theme.warning,
+        return Status(title: "Cerco il disco…", icon: "viewfinder", colour: Theme.mutedText,
                       hint: "Se non lo trova, tocca il centro del disco.")
     }
 
@@ -93,7 +93,7 @@ private struct StatusPanel: View {
             }
             if let disc, disc.isPlausible, let scale = controller.live.scale {
                 Text("\((disc.distanceMM / 1000).text(3)) m")
-                    .font(.system(.largeTitle).weight(.bold).width(.condensed))
+                    .font(.system(.largeTitle).weight(.semibold).width(.condensed))
                     .foregroundStyle(Theme.text)
                     .accessibilityLabel("Distanza del disco \((disc.distanceMM / 1000).text(3)) metri")
                 Text("Scala \(scale.text(3)) mm/px · dispersione ±\(disc.spreadMM.text(0)) mm").font(.footnote)
@@ -108,7 +108,7 @@ private struct StatusPanel: View {
                         .foregroundStyle(Theme.text)
                         .padding(.horizontal, 16)
                         .frame(minHeight: 44)
-                        .background(Theme.track, in: RoundedRectangle(cornerRadius: 12))
+                        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 12))
                 }
                 .buttonStyle(PressStyle())
                 .padding(.top, 4)
@@ -118,7 +118,7 @@ private struct StatusPanel: View {
         .foregroundStyle(Theme.mutedText)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 20))
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
@@ -172,11 +172,11 @@ private struct RecordButton: View {
                     Text(controller.isRecording ? "Stop" : "Registra")
                 }
             }
-            .font(.title2.bold())
-            .foregroundStyle(!isEnabled ? Theme.mutedText : controller.isRecording ? .white : Theme.onPrimary)
+            .font(.title2.weight(.semibold))
+            .foregroundStyle(!isEnabled ? Theme.mutedText : controller.isRecording ? .white : Theme.onAccent)
             .frame(maxWidth: .infinity, minHeight: 64)
-            .background(!isEnabled ? Theme.track : controller.isRecording ? Theme.stop : Theme.primary,
-                        in: RoundedRectangle(cornerRadius: 20))
+            .background(!isEnabled ? Theme.raised : controller.isRecording ? Theme.stop : Theme.accent,
+                        in: RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(PressStyle())
         .disabled(!isEnabled)

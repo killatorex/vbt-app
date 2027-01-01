@@ -18,7 +18,7 @@ struct SummaryView: View {
                     file
                 }
                 .listRowBackground(Theme.card)
-                .listRowSeparatorTint(Theme.track)
+                .listRowSeparatorTint(Theme.raised)
             }
             .listSectionSpacing(16)
             .scrollContentBackground(.hidden)
@@ -28,7 +28,7 @@ struct SummaryView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fine") { dismiss() }.fontWeight(.semibold).tint(Theme.primary)
+                    Button("Fine") { dismiss() }.fontWeight(.semibold).tint(Theme.accent)
                 }
             }
         }
@@ -42,16 +42,16 @@ struct SummaryView: View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
                 if summary.reps.isEmpty {
-                    Text("Nessuna ripetizione riconosciuta").font(.title2.bold())
+                    Text("Nessuna ripetizione riconosciuta").font(.title2.weight(.semibold))
                     Text(verbatim: "Disco visibile nel \(visible)% dei fotogrammi.").foregroundStyle(Theme.mutedText)
                 } else if !summary.reps.allSatisfy(\.reliable) {
-                    Text("Perdita di velocità non calcolata").font(.title2.bold())
+                    Text("Perdita di velocità non calcolata").font(.title2.weight(.semibold))
                     Text("Almeno una ripetizione non è valida.").foregroundStyle(Theme.mutedText)
                 } else if let loss = velocityLoss(summary.reps) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Perdita di velocità").font(.headline)
                         Text(verbatim: "\(loss.text(0))%")
-                            .font(.system(size: heroSize, weight: .bold).width(.condensed))
+                            .font(.system(size: heroSize, weight: .semibold).width(.condensed))
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                         Text("Dalla ripetizione più veloce all'ultima").font(.subheadline).foregroundStyle(Theme.mutedText)
@@ -62,7 +62,7 @@ struct SummaryView: View {
                     Label {
                         Text(scaleWarning)
                     } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.warning).accessibilityHidden(true)
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.bad).accessibilityHidden(true)
                     }
                     .font(.subheadline)
                 }
@@ -144,7 +144,7 @@ struct SummaryView: View {
     }
 }
 
-/// Una ripetizione: la barra confronta la velocità con quella della più veloce.
+/// Una ripetizione: la barra confronta la velocità con quella della più veloce, in arancione.
 private struct RepRow: View {
     let number: Int
     let rep: Rep
@@ -155,14 +155,14 @@ private struct RepRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text("Rep \(number)").font(.subheadline).foregroundStyle(Theme.mutedText)
                 if rep.reliable {
-                    Text("\(rep.mcv.text(2)) m/s").font(.system(.title2).weight(.bold).width(.condensed))
+                    Text("\(rep.mcv.text(2)) m/s").font(.system(.title2).weight(.semibold).width(.condensed))
                     if rep.mcv == fastest {
                         Text("più veloce").font(.footnote).foregroundStyle(Theme.mutedText)
                     }
                     Spacer(minLength: 0)
                     Text("ROM \(rep.romMetres.text(2)) m").font(.subheadline).foregroundStyle(Theme.mutedText)
                 } else {
-                    Label("Non valida: disco coperto", systemImage: "exclamationmark.triangle.fill")
+                    Label("Non valida: disco coperto", systemImage: "exclamationmark.triangle")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.bad)
                 }
@@ -171,8 +171,8 @@ private struct RepRow: View {
             if rep.reliable {
                 GeometryReader { space in
                     ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 4).fill(Theme.track)
-                        RoundedRectangle(cornerRadius: 4).fill(Theme.bar).frame(width: space.size.width * rep.mcv / fastest)
+                        RoundedRectangle(cornerRadius: 4).fill(Theme.raised)
+                        RoundedRectangle(cornerRadius: 4).fill(rep.mcv == fastest ? Theme.accent : Theme.bar).frame(width: space.size.width * rep.mcv / fastest)
                     }
                 }
                 .frame(height: 8)
