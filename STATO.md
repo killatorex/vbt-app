@@ -17,7 +17,7 @@ Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e s
 | Test dei calcoli | 68 su 68 superati (2/1) |
 | Installazione sull'iPhone | `build-9` installata con iloader da PC Windows il 29/12 sera. Firma valida 7 giorni, fino a circa il 5/1/2027 |
 | Calcolo delle velocità | Panca corretta il 30/12. Stacco il 2/1 con `build-19`: conteggio giusto (4 su 4), alcune ROM sbagliate. Corretto il 2/1: distanza variabile durante la serie, bordo riconosciuto anche da vicino, ripetizione non spezzata da un rallentamento. Provato su due video reali con spostamenti simulati di 20–30 cm: stacco entro il 4%, prima le ripetizioni si perdevano. Panca a 3 m con spostamento: fino all'8%. Mai provato su iPhone; squat senza video reali |
-| Scala su disco vero | Problema aperto. Il disco è da 450 mm: confermato di nuovo dall'utente il 30/12, non richiederlo. Il bordo è più piccolo dell'atteso del 2,9% a 2,652 m e del 3,3% a 1,573 m: il LiDAR sembra leggere corto. Causa ignota |
+| Scala su disco vero | Problema aperto. Il disco è da 450 mm: confermato di nuovo dall'utente il 30/12, non richiederlo. Il bordo è più piccolo dell'atteso del 2,9% a 2,652 m e del 3,3% a 1,573 m: il LiDAR sembra leggere corto. Causa probabile in parte: la mappa LiDAR è sfumata e il manicotto avvicina la lettura anche sulla faccia (−1,5% con la zona attuale, −0,5% leggendo vicino all'orlo; una sola scena). Confermare con i `lidar.csv` del 2/1 prima di cambiare la lettura |
 | Grafica | Rifatta l'1/1 e approvata dall'utente. In `build-19`, che contiene anche tutto `build-15`. Controllata nel simulatore, mai su iPhone. Il cerchio sul disco ora è arancione: verificare che si veda bene. Misure e calcoli invariati. Nuova icona (bilanciere) in `build-20` |
 
 ## Prossimo passo
