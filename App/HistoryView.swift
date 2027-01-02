@@ -155,6 +155,7 @@ private struct TrendChart: View {
                 }
             }
             .frame(height: 160)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             // Fuori dal grafico: nell'asse l'ultima data verrebbe tagliata.
             HStack {
                 Text(first.shortText)
@@ -164,7 +165,7 @@ private struct TrendChart: View {
             .font(.footnote)
             .foregroundStyle(Theme.mutedText)
             .accessibilityHidden(true)
-            Text("Le differenze piccole possono dipendere dalla misura: la precisione tra una seduta e l'altra non è ancora verificata. Escluse le serie con la scala incerta.\(points.count == 12 ? " Ultimi 12 giorni." : "")")
+            Text("Le differenze piccole possono dipendere dalla misura. Escluse le serie con la scala incerta.\(points.count == 12 ? " Ultimi 12 giorni." : "")")
                 .font(.footnote).foregroundStyle(Theme.mutedText)
         }
         .padding(.vertical, 8)
@@ -277,6 +278,7 @@ struct EntrySection: View {
             let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 16))
             layout {
                 load
+                Divider().overlay(Theme.raised)
                 effort
             }
             if parseLoad(text) == .invalid {

@@ -87,6 +87,8 @@ struct SegmentBar<Option: Hashable>: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+        // Oltre questa misura i nomi si rimpicciolirebbero ognuno in modo diverso.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .opacity(isEnabled ? 1 : 0.5)
         .padding(4)
         .background(background, in: RoundedRectangle(cornerRadius: 16))
