@@ -57,6 +57,9 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
     private var searchRound = 0
     private var viewSize = CGSize.zero
     private var recorder: SetRecorder?
+    /// Video in chiusura, e che cosa fare quando sono tutti chiusi.
+    private var closing = 0
+    private var whenClosed: [() -> Void] = []
     private var recordingClock = FrameClock(nominalFPS: 60)
     private var liveClock = FrameClock(nominalFPS: 60)
     private var distances = DistanceWindow()
@@ -196,10 +199,11 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         }
     }
 
-    /// - Parameter completion: sul thread principale, quando risultati e video sono salvati o se non c'era nulla da salvare.
+    /// - Parameter completion: sul thread principale, quando risultati e video sono salvati, subito se non c'è nulla da salvare.
     func stopRecording(completion: @escaping () -> Void = {}) {
         queue.async {
-            guard let recorder = self.recorder else { return DispatchQueue.main.async(execute: completion) }
+            self.whenClosed.append(completion)
+            guard let recorder = self.recorder else { return self.checkClosed() }
             self.recorder = nil
             self.distances = DistanceWindow()
             let summary = self.summarize(recorder)
@@ -217,7 +221,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
                 // Prima del video: i risultati restano anche se il video non si salva.
                 self.keep(summary.saved)
             }
-            recorder.finish { error in
+            self.close(recorder) { error in
                 DispatchQueue.main.async {
                     self.isSaving = false
                     if let error {
@@ -225,10 +229,29 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
                     } else {
                         self.summary = summary
                     }
-                    completion()
                 }
             }
         }
+    }
+
+    /// Solo da `queue`.
+    private func close(_ recorder: SetRecorder, _ completion: @escaping (Error?) -> Void = { _ in }) {
+        closing += 1
+        recorder.finish { error in
+            completion(error)
+            self.queue.async {
+                self.closing -= 1
+                self.checkClosed()
+            }
+        }
+    }
+
+    /// Solo da `queue`.
+    private func checkClosed() {
+        guard closing == 0 else { return }
+        let actions = whenClosed
+        whenClosed = []
+        DispatchQueue.main.async { actions.forEach { $0() } }
     }
 
     /// Calcola i risultati e scrive i CSV. Solo da `queue`.
@@ -280,7 +303,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         distances = DistanceWindow()
         // Le ripetizioni fatte prima dell'errore valgono comunque.
         let saved = failed.map { summarize($0).saved }
-        failed?.finish { _ in }
+        if let failed { close(failed) }
         // Dati per risalire alla causa da una schermata.
         let details = [
             error.localizedDescription,

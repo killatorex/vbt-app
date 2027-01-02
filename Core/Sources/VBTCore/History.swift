@@ -127,9 +127,17 @@ public struct HistoryFile {
             if sets.count == entries.count { return (sets, nil) }
         } catch is DecodingError {}
         // Solo una copia: l'originale viene riscritto quando la copia è al sicuro.
-        let aside = asideFolder.appendingPathComponent("Storico-danneggiato-\(UUID().uuidString).json")
+        let aside = asideFolder.appendingPathComponent("\(Self.asideName)-\(UUID().uuidString).json")
         try data.write(to: aside, options: .atomic)
         return (sets, aside)
+    }
+
+    private static let asideName = "Storico-danneggiato"
+
+    /// Copie di file danneggiati che l'utente non ha ancora eliminato.
+    public var damagedCopies: [URL] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: asideFolder, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.lastPathComponent.hasPrefix(Self.asideName) }.sorted { $0.path < $1.path }
     }
 
     public func save(_ sets: [SavedSet]) throws {
@@ -200,11 +208,11 @@ public final class HistoryLog {
             let known = Set(sets.map(\.id))
             sets = (sets + saved.filter { !known.contains($0.id) }).sorted { $0.date > $1.date }
             isLoaded = true
-            if let damaged {
-                notice = "Lo storico era danneggiato: \(saved.count == 1 ? "1 serie recuperata" : "\(saved.count) serie recuperate"). L'originale è conservato in File, con il nome \(damaged.lastPathComponent)."
-                // Il file va riscritto subito: altrimenti a ogni avvio se ne farebbe un'altra copia.
-                try file.save(sets)
+            if let copy = file.damagedCopies.last {
+                notice = "Lo storico si è danneggiato: le serie leggibili sono state recuperate, altre possono mancare. L'originale è in File, con il nome \(copy.lastPathComponent). Questo avviso sparisce quando lo elimini."
             }
+            // Il file va riscritto subito: altrimenti a ogni avvio se ne farebbe un'altra copia.
+            if damaged != nil { try file.save(sets) }
         } catch {
             problem = error.localizedDescription
             throw error

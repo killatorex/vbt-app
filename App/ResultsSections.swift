@@ -117,7 +117,7 @@ private struct RepRow: View {
                 Text("più veloce").font(.footnote).foregroundStyle(Theme.mutedText)
             }
         } else {
-            WarningText("Non valida: disco non visibile").font(.subheadline)
+            WarningText("Non valida: non vista per intero").font(.subheadline)
         }
     }
 

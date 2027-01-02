@@ -29,3 +29,5 @@ Una riga per decisione. Non riaprire una decisione senza un fatto nuovo.
 | 2/1/2027 | Il tocco vale per una serie, poi riparte la ricerca automatica. Un disco scelto a mano resta se la misura è valida | Prima la ricerca restava spenta per tutte le serie successive |
 | 2/1/2027 | Storico nell'app: diario per giorno, grafico della velocità allo stesso carico, carico e RPE facoltativi. La serie vale la sua ripetizione più veloce | Scelte dell'utente. La più veloce dipende poco dal numero di ripetizioni |
 | 2/1/2027 | Storico fuori da File e senza massimale stimato | In File si cancellerebbe per sbaglio con i video. Il massimale stimato non è affidabile |
+| 2/1/2027 | Grafico dello storico: un punto per giorno, la serie migliore; escluse le serie con la scala incerta. Da confermare con l'utente | Dentro una seduta c'è la fatica, non l'andamento. Emerso dalla revisione indipendente |
+| 2/1/2027 | Ripetizione non valida se la registrazione finisce mentre il bilanciere sale ancora. Da confermare con l'utente | Sembrerebbe corta ma valida |

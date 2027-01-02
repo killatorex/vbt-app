@@ -33,6 +33,46 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(try file.load().sets, [saved])
     }
 
+    /// File scritto dalla prima versione: se un campo cambia nome o formato, gli storici già sui telefoni si perdono.
+    func testReadsFileWrittenByFirstVersion() throws {
+        let text = """
+        {"version":1,"sets":[{"id":"0B6F1C1E-3B1B-4C39-9B52-0D1C7A0F4E11","date":1800000000,"lift":"deadlift","loadKG":102.5,"rpe":8.5,
+        "visible":0.98,"radiusRatio":0.97,"folder":"Serie_x","build":"22",
+        "reps":[{"start":1,"end":2,"romMetres":0.5,"mcv":0.52,"reliable":true},{"start":4,"end":5,"romMetres":0.5,"mcv":"nan","reliable":false}]},
+        {"id":"0B6F1C1E-3B1B-4C39-9B52-0D1C7A0F4E12","date":1800000100.5,"lift":"bench","reps":[]}]}
+        """
+        try FileManager.default.createDirectory(at: file.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: file.url)
+        let loaded = try file.load()
+        XCTAssertNil(loaded.damaged)
+        XCTAssertEqual(loaded.sets.count, 2)
+        let first = loaded.sets[0]
+        XCTAssertEqual(first.id.uuidString, "0B6F1C1E-3B1B-4C39-9B52-0D1C7A0F4E11")
+        XCTAssertEqual(first.date.timeIntervalSince1970, 1_800_000_000)
+        XCTAssertEqual(first.lift, .deadlift)
+        XCTAssertEqual([first.loadKG, first.rpe, first.visible, first.radiusRatio], [102.5, 8.5, 0.98, 0.97])
+        XCTAssertEqual([first.folder, first.build], ["Serie_x", "22"])
+        XCTAssertEqual(first.reps[0], Rep(start: 1, end: 2, romMetres: 0.5, mcv: 0.52, reliable: true))
+        XCTAssertTrue(first.reps[1].mcv.isNaN)
+        XCTAssertEqual(loaded.sets[1].lift, .bench)
+    }
+
+    /// Quello che l'app scrive oggi deve avere gli stessi nomi del file qui sopra.
+    func testWritesSameNamesAsFirstVersion() throws {
+        var one = set(load: 60, [0.5])
+        one.rpe = 7
+        one.visible = 1
+        one.folder = "x"
+        one.build = "1"
+        try file.save([one])
+        let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any])
+        XCTAssertEqual(root["version"] as? Int, 1)
+        let written = try XCTUnwrap((root["sets"] as? [[String: Any]])?.first)
+        XCTAssertEqual(Set(written.keys), ["id", "date", "lift", "reps", "loadKG", "rpe", "visible", "radiusRatio", "folder", "build"])
+        XCTAssertEqual(written["date"] as? Double, 1_800_000_000)
+        XCTAssertEqual(Set(try XCTUnwrap((written["reps"] as? [[String: Any]])?.first).keys), ["start", "end", "romMetres", "mcv", "reliable"])
+    }
+
     func testMissingFileIsEmptyHistory() throws {
         let loaded = try file.load()
         XCTAssertTrue(loaded.sets.isEmpty)
@@ -63,13 +103,17 @@ final class HistoryTests: XCTestCase {
         let guarded = HistoryFile(url: file.url, asideFolder: visible)
         let log = HistoryLog(file: guarded)
         XCTAssertEqual(log.sets.count, 2)
-        XCTAssertTrue(try XCTUnwrap(log.notice).contains("2 serie recuperate"))
+        XCTAssertNotNil(log.notice)
         let copies = try FileManager.default.contentsOfDirectory(at: visible, includingPropertiesForKeys: nil)
         XCTAssertEqual(copies.count, 1)
         XCTAssertEqual(try String(contentsOf: copies[0], encoding: .utf8), text)
-        // Al secondo avvio il file è sano: nessuna nuova copia.
-        XCTAssertEqual(HistoryLog(file: guarded).sets.count, 2)
+        // Al secondo avvio il file è sano: nessuna nuova copia, ma l'avviso resta finché l'utente non elimina la copia.
+        let second = HistoryLog(file: guarded)
+        XCTAssertEqual(second.sets.count, 2)
+        XCTAssertNotNil(second.notice)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: visible.path).count, 1)
+        try FileManager.default.removeItem(at: copies[0])
+        XCTAssertNil(HistoryLog(file: guarded).notice)
     }
 
     /// Senza una copia al sicuro l'originale non va toccato.

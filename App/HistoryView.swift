@@ -27,11 +27,6 @@ struct HistoryView: View {
             List {
                 Group {
                     HistoryProblem(history: history)
-                    Section {
-                        SegmentBar(options: filters, selection: $lift, background: Theme.card)
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
-                    }
                     if let lift {
                         if !shown.isEmpty { trendSection(lift) }
                     } else if !shown.isEmpty {
@@ -55,7 +50,13 @@ struct HistoryView: View {
                 .listRowSeparatorTint(Theme.raised)
             }
             .appList()
-            .overlay { if shown.isEmpty { empty.allowsHitTesting(false) } }
+            .overlay { if shown.isEmpty && history.problem == nil { empty.allowsHitTesting(false) } }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                SegmentBar(options: filters, selection: $lift, background: Theme.card)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Theme.background)
+            }
             .navigationTitle("Storico")
             .navigationDestination(for: UUID.self) { SetDetailView(id: $0, history: history) }
             .toolbar {
@@ -100,7 +101,7 @@ struct HistoryView: View {
                 sectionTitle("\(lift.name) a \(shownLoad.loadText) kg")
             }
         } else {
-            Section { hint("Il grafico compare quando hai fatto lo stesso carico in almeno due giorni, con ripetizioni valide.") }
+            Section { hint("Il grafico compare quando hai fatto lo stesso carico in almeno due giorni, con ripetizioni valide e scala affidabile.") }
         }
     }
 
@@ -132,7 +133,7 @@ private struct TrendChart: View {
                     PointMark(x: .value("Giorno", point.date), y: .value("Velocità", speed))
                         .symbolSize(80)
                         .foregroundStyle(speed == best ? Theme.accent : Theme.bar)
-                        .annotation(position: .top, spacing: 4) {
+                        .annotation(position: speed == best ? .top : .bottom, spacing: 4) {
                             if speed == best || point.id == points.last?.id {
                                 Text(speed.text(2)).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).monospacedDigit()
                             }
@@ -165,7 +166,7 @@ private struct TrendChart: View {
             .font(.footnote)
             .foregroundStyle(Theme.mutedText)
             .accessibilityHidden(true)
-            Text("Le differenze piccole possono dipendere dalla misura. Escluse le serie con la scala incerta.\(points.count == 12 ? " Ultimi 12 giorni." : "")")
+            Text("Le differenze piccole possono dipendere dalla misura. Escluse le serie con la scala incerta.\(points.count == 12 ? " Ultime 12 sedute." : "")")
                 .font(.footnote).foregroundStyle(Theme.mutedText)
         }
         .padding(.vertical, 8)
@@ -303,7 +304,7 @@ struct EntrySection: View {
     private var load: some View {
         HStack(spacing: 8) {
             Text("Carico").font(.subheadline).foregroundStyle(Theme.mutedText)
-            TextField("–", text: $text)
+            TextField("Carico", text: $text, prompt: Text("–").foregroundStyle(Theme.mutedText))
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .focused($isEditing)

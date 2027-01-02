@@ -14,11 +14,11 @@ Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e s
 | Registrazione | Riuscita su iPhone. Con `build-9`: 3952 fotogrammi in palestra il 30/12, 0 persi. La ricerca automatica gira solo fuori dalla registrazione |
 | Compilazione su GitHub | `build-21` del 2/1: come `build-20`, più le ripetizioni tagliate segnate non valide. Da installare, mai provata su iPhone. Installata: `build-19` |
 | Disco trovato senza tocco | Il 2/1 l'utente ha dovuto toccare. Con la sua immagine e il suo LiDAR il codice trova il disco: il difetto certo era la ricerca spenta dopo un tocco, corretto in `build-20`. Da riprovare |
-| Test dei calcoli | 69 su 69 superati (2/1) |
+| Test dei calcoli | 96 su 96 superati (2/1) |
 | Installazione sull'iPhone | `build-9` installata con iloader da PC Windows il 29/12 sera. Firma valida 7 giorni, fino a circa il 5/1/2027 |
 | Calcolo delle velocità | Panca corretta il 30/12. Stacco il 2/1 con `build-19`: ROM tagliate perché, con il telefono inclinato di 10°, salendo il disco si avvicina e il raggio fisso lo perdeva. Riprodotto e corretto: ora distanza e raggio seguono il disco. Con spostamenti simulati di 20–30 cm: stacco entro il 4%, panca a 3 m entro l'8%. Squat senza video reali |
 | Scala su disco vero | Problema aperto. Il disco è da 450 mm: confermato di nuovo dall'utente il 30/12, non richiederlo. Il bordo è più piccolo dell'atteso del 2,9% a 2,652 m e del 3,3% a 1,573 m: il LiDAR sembra leggere corto. Leggere vicino all'orlo non aiuta (provato sui LiDAR del 2/1: peggiora). Il manicotto è già escluso. Scarti finora tra 31 e 77 mm, causa ignota. La perdita di velocità in % non ne risente |
-| Grafica | Rifatta l'1/1 e approvata dall'utente. In `build-19`, che contiene anche tutto `build-15`. Controllata nel simulatore, mai su iPhone. Il cerchio sul disco ora è arancione: verificare che si veda bene. Misure e calcoli invariati. Nuova icona (bilanciere) in `build-20` |
+| Grafica | Approvata dall'utente l'1/1 (`unslop`, UI UX Pro Max). Un solo accento arancione, anche per il cerchio sul disco. **Storico** sul ramo `claude/lucid-dijkstra-imnsh0`, non ancora su `main`: l'utente vuole vedere le schermate prima della pubblicazione. Diario, grafico per carico, carico e RPE. Revisione indipendente: 6, poi 7,5 su 10. Progetto in `docs/superpowers/specs` |
 
 ## Prossimo passo
 Provare `build-21` in palestra: stacco, e squat con il passo indietro dal rack. CSV del 2/1 già analizzati (`vbt-riferimento/palestra_0201`). L'utente ha già le istruzioni. Quando arrivano i file, segui la sezione 7 dell'handover completo.
@@ -35,7 +35,7 @@ Da installare con iloader, sopra la versione attuale (eliminando l'app si perdon
 - Nessuno. Il codice della vecchia prova su Mac (due fotogrammi scambiati) è nella cronologia del ramo `claude/intelligent-ride-q0g0wq`: serve solo se una registrazione si interrompe ancora. Non rilanciarla in automatico.
 
 ## Dopo la prova
-- **Fase 3:** carico e RPE, storico, massimale stimato. Profondità dello squat esclusa: non ancora affidabile.
+- **Fase 3:** carico, RPE e storico fatti il 2/1. Massimale stimato e profondità dello squat esclusi: non affidabili. Limite: lo storico si perde eliminando l'app, non c'è esportazione.
 - **Fine serie, a test conclusi:** video analizzato con scelta di salvataggio in Galleria, poi eliminazione di video originale e CSV (vedi `DECISIONI.md`).
 
 ## Trappole note

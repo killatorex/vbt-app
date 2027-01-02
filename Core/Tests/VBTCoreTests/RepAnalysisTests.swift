@@ -78,6 +78,10 @@ final class RepAnalysisTests: XCTestCase {
     func testMarksRepCutByEndOfRecording() {
         XCTAssertEqual(track([(2, 0), (1, 0.5), (0.5, 0), (0.5, -1), (1, 0), (0.7, 0.5)]).reps(.deadlift).map(\.reliable), [true, false])
         XCTAssertEqual(track([(2, 0), (1, -0.4), (1, 0.4), (1, 0), (1, -0.4), (0.6, 0.4)]).reps(.squat).map(\.reliable), [true, false])
+        // Stop premuto appena finita la salita: la ripetizione è intera e resta valida.
+        for tail in [0.1, 0.2, 0.3] {
+            XCTAssertEqual(track([(2, 0), (1, 0.5), (0.5, 0), (0.5, -1), (1, 0), (1, 0.5), (tail, 0)]).reps(.deadlift).map(\.reliable), [true, true], "\(tail)")
+        }
     }
 
     func testNoReps() {
