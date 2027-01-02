@@ -13,8 +13,8 @@ struct LiveReading {
 }
 
 struct SetSummary: Identifiable {
-    let id = UUID()
-    let folder: String
+    var id: UUID { saved.id }
+    let saved: SavedSet
     let written: Int
     let missedByCamera: Int
     let skippedByWriter: Int
@@ -24,13 +24,8 @@ struct SetSummary: Identifiable {
     let resolution: String
     let disc: DiscReading?
     let scale: Double?
-    /// Raggio del bordo visto dalla fotocamera diviso per quello atteso dal LiDAR; nil se non misurato.
-    let radiusRatio: Double?
     /// Distanza minima e massima durante la serie, in mm.
     let distances: ClosedRange<Double>?
-    let reps: [Rep]
-    /// Parte dei fotogrammi in cui il disco è stato visto, da 0 a 1.
-    let visible: Double
 }
 
 /// Riceve i fotogrammi da ARKit, misura il disco e registra la serie.
@@ -44,6 +39,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
     @Published var summary: SetSummary?
     @Published var message: String?
 
+    let history = HistoryStore()
     let session = ARSession()
     private let queue = DispatchQueue(label: "vbt.capture", qos: .userInitiated)
 
@@ -206,8 +202,13 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
             for point in points { heights.add(time: point.time, heightMM: point.heightMM) }
             let distances = points.filter { $0.heightMM != nil }.map(\.distanceMM)
             if let depth = self.startDepth { recorder.writeDepth(depth) }
+            var set = SavedSet(date: Date(), lift: self.lift, reps: heights.reps(self.lift))
+            set.visible = points.isEmpty ? 0 : Double(distances.count) / Double(points.count)
+            set.radiusRatio = self.tracker?.radiusRatio
+            set.folder = recorder.folder.lastPathComponent
+            set.build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
             let summary = SetSummary(
-                folder: recorder.folder.lastPathComponent,
+                saved: set,
                 written: recorder.written,
                 missedByCamera: clock.missedFrames,
                 skippedByWriter: recorder.skipped,
@@ -218,10 +219,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
                 resolution: "\(Int(self.resolution.width)) × \(Int(self.resolution.height))",
                 disc: self.startDisc,
                 scale: self.startScale,
-                radiusRatio: self.tracker?.radiusRatio,
-                distances: distances.min().flatMap { low in distances.max().map { low...$0 } },
-                reps: heights.reps(self.lift),
-                visible: points.isEmpty ? 0 : Double(distances.count) / Double(points.count))
+                distances: distances.min().flatMap { low in distances.max().map { low...$0 } })
             // Il tocco vale per una serie: per la prossima riparte la ricerca automatica.
             if !self.automatic {
                 self.automatic = true
@@ -233,12 +231,15 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
                 self.isRecording = false
                 self.isSaving = true
                 self.isAutomatic = true
+                // Prima del video: i risultati restano anche se il video non si salva.
+                if !summary.saved.reps.isEmpty { self.history.add(summary.saved) }
             }
             recorder.finish { error in
                 DispatchQueue.main.async {
                     self.isSaving = false
                     if let error {
-                        self.message = "Registrazione non salvata: \(error.localizedDescription)\n\(errorCodes(error))"
+                        self.message = "Video non salvato: \(error.localizedDescription)\n\(errorCodes(error))"
+                            + (summary.saved.reps.isEmpty ? "" : "\nI risultati sono nello storico.")
                     } else {
                         self.summary = summary
                     }
@@ -445,9 +446,14 @@ private extension CaptureController {
             move(from: 0, to: 400, seconds: seconds, hidden: screen == "non-valida" && i == 2)
         }
         move(from: 400, to: 400, seconds: 1)
-        summary = SetSummary(folder: "Serie_2000-01-01_00-00-00", written: 1000, missedByCamera: 0, skippedByWriter: 0,
-                             effectiveFPS: 60, longestGapMS: 16.7, nominalFPS: 60, resolution: "1920 × 1440",
-                             disc: disc, scale: 1.5, radiusRatio: screen == "risultati" ? 1 : 0.9, distances: 1980...2150, reps: track.reps(.bench), visible: 1)
+        var set = SavedSet(date: Date(), lift: .deadlift, reps: track.reps(.bench))
+        set.visible = 1
+        set.radiusRatio = screen == "risultati" ? 1 : 0.9
+        set.folder = "Serie_2000-01-01_00-00-00"
+        set.build = "0"
+        history.add(set)
+        summary = SetSummary(saved: set, written: 1000, missedByCamera: 0, skippedByWriter: 0, effectiveFPS: 60, longestGapMS: 16.7,
+                             nominalFPS: 60, resolution: "1920 × 1440", disc: disc, scale: 1.5, distances: 1980...2150)
     }
 }
 #endif

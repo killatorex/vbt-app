@@ -1,11 +1,11 @@
 import Foundation
 
 /// Panca e squat partono dall'alto, lo stacco da terra.
-public enum Lift: String, CaseIterable, Sendable {
+public enum Lift: String, CaseIterable, Codable, Sendable {
     case bench, deadlift, squat
 }
 
-public struct Rep: Equatable {
+public struct Rep: Equatable, Codable {
     /// Inizio e fine della concentrica, in secondi dall'inizio della serie.
     public let start: Double
     public let end: Double
@@ -14,6 +14,14 @@ public struct Rep: Equatable {
     public let mcv: Double
     /// Falso se il disco non era visibile per più di 0,1 s in totale, da 0,25 s prima a 0,25 s dopo la ripetizione.
     public let reliable: Bool
+
+    public init(start: Double, end: Double, romMetres: Double, mcv: Double, reliable: Bool) {
+        self.start = start
+        self.end = end
+        self.romMetres = romMetres
+        self.mcv = mcv
+        self.reliable = reliable
+    }
 }
 
 /// Altezza del disco nel tempo. I campioni senza disco visibile non contano nella curva.

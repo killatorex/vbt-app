@@ -27,3 +27,5 @@ Una riga per decisione. Non riaprire una decisione senza un fatto nuovo.
 | 1/1/2027 | Icona: bilanciere che flette, variante "asta lunga". Sorgente in `grafica/icona.svg` | Scelta dell'utente: la precedente sembrava il simbolo della rete dati |
 | 2/1/2027 | La distanza cambia durante la serie: parte dal LiDAR e segue il raggio del disco nell'immagine, rispetto a quello misurato a bilanciere fermo | Richiesta dell'utente: il bilanciere si sposta, soprattutto nel passo indietro dello squat. I 450 mm non entrano nella scala |
 | 2/1/2027 | Il tocco vale per una serie, poi riparte la ricerca automatica. Un disco scelto a mano resta se la misura è valida | Prima la ricerca restava spenta per tutte le serie successive |
+| 2/1/2027 | Storico nell'app: diario per giorno, grafico della velocità allo stesso carico, carico e RPE facoltativi. La serie vale la sua ripetizione più veloce | Scelte dell'utente. La più veloce dipende poco dal numero di ripetizioni |
+| 2/1/2027 | Storico fuori da File e senza massimale stimato | In File si cancellerebbe per sbaglio con i video. Il massimale stimato non è affidabile |

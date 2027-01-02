@@ -54,3 +54,72 @@ extension Lift {
         }
     }
 }
+
+extension Double {
+    /// Carico senza decimali inutili: 100, 102,5.
+    var loadText: String {
+        formatted(.number.precision(.fractionLength(0...2)).grouping(.never).locale(Locale(identifier: "it_IT")))
+    }
+}
+
+/// Selettore più alto di quello di sistema: si tocca bene anche con le mani sudate.
+struct SegmentBar<Option: Hashable>: View {
+    let options: [(value: Option, name: String)]
+    @Binding var selection: Option
+    var background = Theme.panel
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(options, id: \.value) { option in
+                let selected = option.value == selection
+                Button { selection = option.value } label: {
+                    Text(option.name)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .foregroundStyle(selected ? Theme.background : Theme.text)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(selected ? Theme.text : .clear, in: RoundedRectangle(cornerRadius: 12))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .opacity(isEnabled ? 1 : 0.5)
+        .padding(4)
+        .background(background, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+/// Testo con il simbolo di avviso.
+struct WarningText: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.bad).accessibilityHidden(true)
+            Text(text)
+        }
+    }
+}
+
+extension View {
+    /// Aspetto comune degli elenchi.
+    func appList() -> some View {
+        listSectionSpacing(16)
+            .contentMargins(.top, 8, for: .scrollContent)
+            .scrollContentBackground(.hidden)
+            .background(Theme.background)
+            .foregroundStyle(Theme.text)
+            .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Titolo di una sezione.
+func sectionTitle(_ title: String) -> some View {
+    Text(title).font(.headline).foregroundStyle(Theme.text).textCase(nil)
+}

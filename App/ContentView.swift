@@ -5,6 +5,7 @@ struct ContentView: View {
     @StateObject private var controller = CaptureController()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("alzata") private var lift = Lift.bench
+    @State private var showsHistory = HistoryStore.opensAtLaunch
 
     var body: some View {
         ZStack {
@@ -13,9 +14,12 @@ struct ContentView: View {
             VStack(spacing: 8) {
                 StatusPanel(controller: controller)
                 Spacer()
-                LiftPicker(lift: $lift)
+                SegmentBar(options: Lift.allCases.map { ($0, $0.name) }, selection: $lift)
                     .disabled(controller.isRecording || controller.isSaving)
-                RecordButton(controller: controller, lift: lift)
+                HStack(spacing: 8) {
+                    RecordButton(controller: controller, lift: lift)
+                    if !controller.isRecording { historyButton }
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
@@ -31,13 +35,30 @@ struct ContentView: View {
             default: break
             }
         }
-        .sheet(item: $controller.summary) { SummaryView(summary: $0) }
+        .sheet(item: $controller.summary) { SummaryView(summary: $0, history: controller.history) }
+        .sheet(isPresented: $showsHistory) { HistoryView(history: controller.history) }
         .alert("Attenzione", isPresented: Binding(get: { controller.message != nil },
                                                   set: { if !$0 { controller.message = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(controller.message ?? "")
         }
+    }
+
+    private var historyButton: some View {
+        Button { showsHistory = true } label: {
+            VStack(spacing: 4) {
+                Image(systemName: "list.bullet").font(.title3).accessibilityHidden(true)
+                Text("Storico").font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(Theme.text)
+            .padding(.horizontal, 4)
+            .frame(width: 72)
+            .frame(minHeight: 64)
+            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(PressStyle())
+        .disabled(controller.isSaving)
     }
 }
 
@@ -118,35 +139,6 @@ private struct StatusPanel: View {
         .foregroundStyle(Theme.mutedText)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
-    }
-}
-
-/// Selettore più alto di quello di sistema: si tocca bene anche con le mani sudate.
-private struct LiftPicker: View {
-    @Binding var lift: Lift
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(Lift.allCases, id: \.self) { option in
-                let selected = option == lift
-                Button { lift = option } label: {
-                    Text(option.name)
-                        .font(.headline)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .foregroundStyle(selected ? Theme.background : Theme.text)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(selected ? Theme.text : .clear, in: RoundedRectangle(cornerRadius: 12))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(PressStyle())
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        .opacity(isEnabled ? 1 : 0.5)
-        .padding(4)
         .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
     }
 }

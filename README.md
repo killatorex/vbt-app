@@ -12,6 +12,8 @@ A fine serie mostra velocità media concentrica (MCV) e ROM di ogni ripetizione,
 5. Ora puoi muoverti, anche con un passo indietro dal rack: il cerchio segue il disco. Il disco deve restare nell'inquadratura.
 6. A fine serie premi Stop e leggi i risultati.
 
+Nella schermata dei risultati puoi aggiungere carico e RPE. Ogni serie con almeno una ripetizione entra da sola nello Storico: diario per giorno e grafico della velocità allo stesso carico. Lo Storico sta dentro l'app: eliminandola si perde.
+
 Ogni serie crea una cartella in File › Sul mio iPhone › VBT:
 - `video.mov`: HEVC, con i tempi reali dei fotogrammi;
 - `fotogrammi.csv`: tempo, parametri ottici, distanza del disco e inclinazione del telefono per ogni fotogramma;
