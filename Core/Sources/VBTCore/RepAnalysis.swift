@@ -87,16 +87,29 @@ private func fromTop(_ h: [Double], _ v: [Double], rate: Double) -> [Segment] {
     }
 }
 
-/// Stacco: ogni ripetizione parte da terra e supera 250 mm.
+/// Stacco: una ripetizione è una salita di almeno 250 mm, seguita da una discesa di almeno 250 mm o dalla fine.
+/// Parte dall'ultimo istante in cui il bilanciere è fermo vicino a terra e finisce in alto: un rallentamento a metà
+/// salita fa parte della ripetizione.
 private func fromFloor(_ h: [Double], _ v: [Double], rate: Double) -> [Segment] {
-    let still = h.prefix(Int(rate)).sorted()
-    let level = still[still.count / 2] + 250
+    let travel = 250.0, nearFloor = 60.0
     var segments: [Segment] = []
-    for i in 1..<h.count where h[i - 1] <= level && h[i] > level {
-        var start = i, end = i
-        while start > 0 && v[start] > threshold { start -= 1 }
+    var low = 0, i = 0
+    while i < h.count {
+        if h[i] < h[low] { low = i }
+        guard h[i] - h[low] > travel else { i += 1; continue }
+        let floor = h[low], crossing = i
+        var high = i
+        while i < h.count && h[high] - h[i] < travel {
+            if h[i] > h[high] { high = i }
+            i += 1
+        }
+        var start = crossing
+        while start > low && !(v[start] <= threshold && h[start] < floor + nearFloor) { start -= 1 }
+        var end = crossing
+        while h[end] < floor + 0.9 * (h[high] - floor) { end += 1 }
         while end < v.count - 1 && v[end] > threshold { end += 1 }
         segments.append((start, start, end))
+        if i < h.count { low = i }
     }
     return segments
 }

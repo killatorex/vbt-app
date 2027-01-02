@@ -21,12 +21,30 @@ public struct DiscFix: Equatable {
     public let y: Double
     /// Parte dell'arco cercato in cui il bordo coincide con il cerchio, da 0 a 1.
     public let arc: Double
+    /// Raggio del cerchio, in pixel.
+    public let radius: Double
+    /// Vero se il raggio è misurato in questo fotogramma e non ripreso dai precedenti.
+    public let hasRadius: Bool
+    /// Spostamento del centro per ogni pixel di raggio in più: si vede solo la metà inferiore, quindi i due sono legati.
+    let slopeX: Double
+    let slopeY: Double
+
+    init(x: Double, y: Double, arc: Double, radius: Double = 0, hasRadius: Bool = false, slopeX: Double = 0, slopeY: Double = 0) {
+        self.x = x
+        self.y = y
+        self.arc = arc
+        self.radius = radius
+        self.hasRadius = hasRadius
+        self.slopeX = slopeX
+        self.slopeY = slopeY
+    }
 
     public var found: Bool { arc >= EdgeTracker.minimumArc }
 }
 
 /// Segue il bordo esterno del disco, solo nella metà inferiore: in alto può spuntare il disco dietro.
-/// Il raggio viene misurato nei primi fotogrammi, a bilanciere fermo, e poi segue la lunghezza focale.
+/// Il raggio viene misurato nei primi fotogrammi, a bilanciere fermo. Poi segue la lunghezza focale e il disco che si
+/// avvicina o si allontana, per esempio nel passo indietro dello squat.
 public struct EdgeTracker {
     public static let minimumArc = 0.25
     static let calibrationFrames = 20
@@ -41,9 +59,19 @@ public struct EdgeTracker {
     private static let searchFrames = 60
     private static let searchInterval = 6
 
+    /// Il raggio segue il disco solo se si vede abbastanza bordo: con meno, il cerchio si allarga sul disco dietro.
+    /// Soglia scelta sul video di panca, dove succede con arco 0,5.
+    private static let radiusArc = 0.6
+    /// Variazione massima del raggio tra un fotogramma e l'altro: oltre, il cerchio non è quello del disco.
+    private static let radiusStep = 0.04
+    /// Variazione massima rispetto all'inizio: da 1,5 m il disco può arrivare a 0,9 m o a 2,5 m.
+    private static let radiusRange = 0.6...1.67
+
     /// Raggio diviso per la lunghezza focale.
     private var radiusPerFx: Double
     private let expectedPerFx: Double
+    /// Raggio misurato a bilanciere fermo, diviso per la lunghezza focale.
+    private var startPerFx: Double?
     private var samples: [Double] = []
     private var seen = 0
     private var acquired = false
@@ -74,8 +102,11 @@ public struct EdgeTracker {
 
     /// Raggio misurato diviso per quello atteso dal LiDAR; nil finché la misura non è completa.
     public var radiusRatio: Double? {
-        samples.count == Self.calibrationFrames ? radiusPerFx / expectedPerFx : nil
+        startPerFx.map { $0 / expectedPerFx }
     }
+
+    /// Raggio a bilanciere fermo diviso per la lunghezza focale: corrisponde alla distanza LiDAR iniziale.
+    public var referencePerFx: Double { startPerFx ?? radiusPerFx }
 
     public mutating func add(_ image: Luma, fx: Double) -> DiscFix {
         seen += 1
@@ -92,6 +123,10 @@ public struct EdgeTracker {
         if isCalibrating, abs(fit.radius / fx / expectedPerFx - 1) <= Self.largestDeviation {
             samples.append(fit.radius / fx)
             radiusPerFx = samples.sorted()[samples.count / 2]
+            if samples.count == Self.calibrationFrames { startPerFx = radiusPerFx }
+        } else if !isCalibrating, fit.hasRadius, Self.radiusRange.contains(fit.radius / fx / referencePerFx) {
+            // Appena ritrovato il disco vale il raggio nuovo; poi si attenua il rumore.
+            radiusPerFx += (lost > 0 ? 1 : 0.5) * (fit.radius / fx - radiusPerFx)
         }
         if acquired && lost == 0 {
             let limit = 0.3 * radiusPerFx * fx
@@ -102,7 +137,7 @@ public struct EdgeTracker {
         lost = 0
         x = fit.x
         y = fit.y
-        return DiscFix(x: x, y: y, arc: fit.arc)
+        return DiscFix(x: x, y: y, arc: fit.arc, radius: fit.radius, hasRadius: fit.hasRadius, slopeX: fit.slopeX, slopeY: fit.slopeY)
     }
 
     private var isCalibrating: Bool {
@@ -115,14 +150,30 @@ public struct EdgeTracker {
         // Se il disco è perso la ricerca si allarga.
         let reach = max(6, min(0.5, 0.1 * Double(1 + lost / 5)) * radius)
         let px = x + vx, py = y + vy
-        guard let patch = Patch(image, x: px, y: py, half: radius + reach + abs(vx) + abs(vy) + 20) else { return nil }
+        guard let patch = Patch(image, x: px, y: py, half: (lost >= 5 ? 1.16 : 1) * radius + reach + abs(vx) + abs(vy) + 20) else { return nil }
         var start = coarse(patch, x: px, y: py, radius: radius, reach: reach, step: max(2, radius / 32))
         // Quando il disco tocca terra si ferma di colpo: prova anche la posizione precedente.
         if vx * vx + vy * vy > 16 {
             let still = coarse(patch, x: x, y: y, radius: radius, reach: reach, step: max(2, radius / 32))
             if still.score > start.score { start = still }
         }
-        return refine(patch, x: start.x, y: start.y, radius: radius, freeRadius: isCalibrating)
+        if isCalibrating { return refine(patch, x: start.x, y: start.y, radius: radius, freeRadius: true) }
+        let fixed = refine(patch, x: start.x, y: start.y, radius: radius, freeRadius: false)
+        if let free = refine(patch, x: fixed?.x ?? start.x, y: fixed?.y ?? start.y, radius: radius, freeRadius: true),
+           free.arc >= Self.radiusArc, free.arc >= (fixed?.arc ?? 0) - 0.05, abs(free.radius / radius - 1) <= Self.radiusStep {
+            return free
+        }
+        // Mentre era coperto il disco può essersi avvicinato o allontanato: prova altri raggi, un fotogramma su tre.
+        if lost >= 5, fixed?.arc ?? 0 < Self.safeArc {
+            guard lost % 3 == 0 else { return nil }
+            let others = [0.94, 1.06, 0.88, 1.12].compactMap { guess -> Fit? in
+                let other = coarse(patch, x: px, y: py, radius: guess * radius, reach: reach, step: max(2, radius / 32))
+                return refine(patch, x: other.x, y: other.y, radius: guess * radius, freeRadius: true)
+            }
+            if let best = others.max(by: { $0.arc < $1.arc }), best.arc >= Self.firstArc, best.arc > (fixed?.arc ?? 0) + 0.1,
+               abs(best.radius / radius - 1) <= 0.16, Self.radiusRange.contains(best.radius / fx / referencePerFx) { return best }
+        }
+        return fixed
     }
 
     /// Cerca il disco attorno al punto toccato, con raggi diversi: il tocco e la distanza LiDAR possono essere imprecisi.
@@ -141,11 +192,15 @@ public struct EdgeTracker {
         return best
     }
 
+    /// Le tolleranze sono nate con un raggio di 125 px. Da vicino il disco è più grande, e lo sono anche lo spessore
+    /// dell'orlo e lo schiacciamento dovuto all'inclinazione.
+    private static func unit(_ radius: Double) -> Double { max(1, radius / 125) }
+
     private mutating func miss() -> DiscFix {
         lost += 1
         vx = 0
         vy = 0
-        return DiscFix(x: x, y: y, arc: 0)
+        return DiscFix(x: x, y: y, arc: 0, radius: 0)
     }
 
     /// Posizione con il maggior contrasto tra fuori e dentro il bordo. Il contrasto è limitato:
@@ -153,14 +208,15 @@ public struct EdgeTracker {
     private func coarse(_ patch: Patch, x: Double, y: Double, radius: Double, reach: Double,
                         step: Double) -> (x: Double, y: Double, score: Double) {
         var best = (x: x, y: y, score: -Double.infinity)
+        let gap = 2 * Self.unit(radius)
         let steps = Int((reach / step).rounded(.up))
         for i in -steps...steps {
             for j in -steps...steps {
                 let cx = x + Double(i) * step, cy = y + Double(j) * step
                 var sum = 0.0
                 for a in cosines.indices {
-                    let outside = patch.value(cx + (radius + 2) * cosines[a], cy + (radius + 2) * sines[a])
-                    let inside = patch.value(cx + (radius - 2) * cosines[a], cy + (radius - 2) * sines[a])
+                    let outside = patch.value(cx + (radius + gap) * cosines[a], cy + (radius + gap) * sines[a])
+                    let inside = patch.value(cx + (radius - gap) * cosines[a], cy + (radius - gap) * sines[a])
                     sum += min(max(outside - inside, -5), 25)
                 }
                 let score = sum / Double(cosines.count) - 0.02 * hypot(cx - x, cy - y)
@@ -173,11 +229,11 @@ public struct EdgeTracker {
     /// Minimi quadrati pesati: i punti lontani dal cerchio contano poco.
     private func refine(_ patch: Patch, x: Double, y: Double, radius: Double,
                         freeRadius: Bool) -> Fit? {
-        let window = 6.0, spacing = 0.5
+        let unit = Self.unit(radius), window = 6 * unit, spacing = 0.5 * unit
         let count = Int(2 * window / spacing) + 1
         var cx = x, cy = y, r = radius
         var profile = [Double](repeating: 0, count: count)
-        var arc = 0.0
+        var arc = 0.0, slopeX = 0.0, slopeY = 0.0
         for _ in 0..<(freeRadius ? 20 : 8) {
             var normal = [Double](repeating: 0, count: 9)
             var right = [0.0, 0.0, 0.0]
@@ -195,13 +251,13 @@ public struct EdgeTracker {
                 }
                 var top = 0, steepest = -Double.infinity
                 for k in 0..<count where slope(k) > steepest { top = k; steepest = slope(k) }
-                guard steepest > 1, top > 0, top < count - 1 else { continue }
+                guard steepest * unit > 1, top > 0, top < count - 1 else { continue }
                 let before = slope(top - 1), after = slope(top + 1)
                 let bend = before - 2 * steepest + after
                 let shift = abs(bend) > 1e-6 ? 0.5 * spacing * (before - after) / bend : 0
                 let error = -window + Double(top) * spacing + shift
                 edges.append((a, error))
-                let weight = 1 / (1 + (error / 1.5) * (error / 1.5))
+                let scaled = error / (1.5 * unit), weight = 1 / (1 + scaled * scaled)
                 let row = [cosines[a], sines[a], 1.0]
                 for m in 0..<3 {
                     right[m] += weight * weight * row[m] * error
@@ -209,17 +265,22 @@ public struct EdgeTracker {
                 }
             }
             guard edges.count >= 8 else { return nil }
+            let flat = normal[0] * normal[4] - normal[1] * normal[3]
+            if flat > 1e-9 {
+                slopeX = (normal[1] * normal[5] - normal[4] * normal[2]) / flat
+                slopeY = (normal[3] * normal[2] - normal[0] * normal[5]) / flat
+            }
             if !freeRadius { normal[2] = 0; normal[5] = 0; normal[6] = 0; normal[7] = 0; normal[8] = 1; right[2] = 0 }
             guard let move = solve3(normal, right) else { return nil }
-            let dx = min(max(move[0], -4), 4), dy = min(max(move[1], -4), 4), dr = min(max(move[2], -2), 2)
+            let dx = min(max(move[0], -4 * unit), 4 * unit), dy = min(max(move[1], -4 * unit), 4 * unit), dr = min(max(move[2], -2 * unit), 2 * unit)
             cx += dx
             cy += dy
             r += dr
-            let close = edges.filter { abs($0.error - move[0] * cosines[$0.angle] - move[1] * sines[$0.angle] - move[2]) < 1.5 }
+            let close = edges.filter { abs($0.error - move[0] * cosines[$0.angle] - move[1] * sines[$0.angle] - move[2]) < 1.5 * unit }
             arc = Double(close.count) / Double(cosines.count)
             if hypot(dx, dy) < 0.01 && abs(dr) < 0.01 { break }
         }
-        return Fit(x: cx, y: cy, radius: r, arc: arc)
+        return Fit(x: cx, y: cy, radius: r, arc: arc, hasRadius: freeRadius, slopeX: slopeX, slopeY: slopeY)
     }
 }
 
@@ -228,6 +289,9 @@ private struct Fit {
     let y: Double
     let radius: Double
     let arc: Double
+    let hasRadius: Bool
+    let slopeX: Double
+    let slopeY: Double
 }
 
 func solve3(_ m: [Double], _ b: [Double]) -> [Double]? {

@@ -26,6 +26,8 @@ struct SetSummary: Identifiable {
     let scale: Double?
     /// Raggio del bordo visto dalla fotocamera diviso per quello atteso dal LiDAR; nil se non misurato.
     let radiusRatio: Double?
+    /// Distanza minima e massima durante la serie, in mm.
+    let distances: ClosedRange<Double>?
     let reps: [Rep]
     /// Parte dei fotogrammi in cui il disco è stato visto, da 0 a 1.
     let visible: Double
@@ -68,10 +70,10 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
     private var lift = Lift.bench
     private var startDepth: DepthGrid?
     private var tracker: EdgeTracker?
-    private var plane: VerticalPlane?
-    private var trackRows: [String] = []
-    private var visibleFrames = 0
-    private var heights = HeightTrack()
+    private var motion: MotionTrack?
+    private var trackRows: [(fix: DiscFix, lidarMM: Double?)] = []
+    /// Punto toccato a mano in una serie precedente: resta valido finché la ricerca non trova di meglio.
+    private var tapped = false
     private var nominalFPS = 60
     private var resolution = CGSize.zero
 
@@ -133,6 +135,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
     private func restartSearch() {
         selector = DiscSelector()
         searchRound += 1
+        tapped = false
         setTarget(nil)
     }
 
@@ -154,6 +157,7 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         queue.async {
             guard self.recorder == nil else { return }
             self.automatic = false
+            self.tapped = false
             self.searchRound += 1
             self.setTarget(normalized)
             self.viewSize = size
@@ -180,10 +184,8 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
                 self.lift = lift
                 self.startDepth = nil
                 self.tracker = nil
-                self.plane = nil
+                self.motion = nil
                 self.trackRows = []
-                self.visibleFrames = 0
-                self.heights = HeightTrack()
             } catch {
                 self.fail(error)
             }
@@ -196,7 +198,13 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
             self.recorder = nil
             self.distances = DistanceWindow()
             let clock = self.recordingClock
-            recorder.writeTrack(self.trackRows)
+            let points = self.tracker.flatMap { tracker in
+                self.startDisc.flatMap { self.motion?.points(distanceMM: $0.distanceMM, radiusPerFx: tracker.referencePerFx) }
+            } ?? []
+            recorder.writeTrack(zip(self.trackRows, points).map { trackRow($0, $1) })
+            var heights = HeightTrack()
+            for point in points { heights.add(time: point.time, heightMM: point.heightMM) }
+            let distances = points.filter { $0.heightMM != nil }.map(\.distanceMM)
             if let depth = self.startDepth { recorder.writeDepth(depth) }
             let summary = SetSummary(
                 folder: recorder.folder.lastPathComponent,
@@ -211,11 +219,20 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
                 disc: self.startDisc,
                 scale: self.startScale,
                 radiusRatio: self.tracker?.radiusRatio,
-                reps: self.heights.reps(self.lift),
-                visible: self.trackRows.isEmpty ? 0 : Double(self.visibleFrames) / Double(self.trackRows.count))
+                distances: distances.min().flatMap { low in distances.max().map { low...$0 } },
+                reps: heights.reps(self.lift),
+                visible: points.isEmpty ? 0 : Double(distances.count) / Double(points.count))
+            // Il tocco vale per una serie: per la prossima riparte la ricerca automatica.
+            if !self.automatic {
+                self.automatic = true
+                self.selector = DiscSelector()
+                self.searchRound += 1
+                self.tapped = true
+            }
             DispatchQueue.main.async {
                 self.isRecording = false
                 self.isSaving = true
+                self.isAutomatic = true
             }
             recorder.finish { error in
                 DispatchQueue.main.async {
@@ -277,9 +294,13 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         // Schermo aggiornato circa 4 volte al secondo.
         guard liveClock.frames >= max(2, nominalFPS / 4) else { return }
         let hasTarget = target != nil
+        // Durante la serie il cerchio segue il disco e sparisce se non si vede.
+        let fix = recorder == nil ? nil : trackRows.last?.fix
+        let point = recorder == nil ? target : fix.flatMap { $0.found ? CGPoint(x: $0.x / resolution.width, y: $0.y / resolution.height) : nil }
+        let ringDistance = fix.flatMap { $0.radius > 0 ? 225 / $0.radius * fx : nil } ?? disc.flatMap { $0.isPlausible ? $0.distanceMM : nil }
         let reading = LiveReading(disc: disc, isMeasuring: distances.isFilling, scale: latestScale, fps: liveClock.effectiveFPS,
-                                  ringCentre: ringCentre(frame),
-                                  ringRadius: disc.flatMap { $0.isPlausible ? ringRadius($0, fx: fx) : nil })
+                                  ringCentre: point.flatMap { onScreen($0, frame) },
+                                  ringRadius: ringDistance.map { ringRadius($0, fx: fx) })
         liveClock = FrameClock(nominalFPS: Double(nominalFPS))
         liveClock.add(frame.timestamp)
         DispatchQueue.main.async {
@@ -316,7 +337,14 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
                 guard self.recorder == nil, self.automatic, round == self.searchRound else { return }
                 let before = self.selector.disc
                 self.selector.add(found)
-                guard self.selector.disc != before else { return }
+                guard self.selector.disc != before || self.tapped else { return }
+                if self.tapped {
+                    // Non sostituire un disco scelto a mano con un altro, se la sua misura è ancora valida.
+                    guard let disc = self.selector.disc, let target = self.target else { return }
+                    let shift = hypot(disc.x - target.x * size.width, disc.y - target.y * size.height)
+                    guard shift <= 0.5 * disc.radius || self.distances.reading?.isPlausible != true else { return }
+                    self.tapped = false
+                }
                 self.setTarget(self.selector.disc.map { CGPoint(x: $0.x / size.width, y: $0.y / size.height) })
             }
         }
@@ -337,15 +365,16 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         withLuma(frame) { SmallImage($0, factor: 3) }
     }
 
-    private func ringCentre(_ frame: ARFrame) -> CGPoint? {
-        guard let target, viewSize.width > 0, viewSize.height > 0 else { return nil }
-        let point = target.applying(frame.displayTransform(for: .portrait, viewportSize: viewSize))
+    /// - Parameter point: posizione nell'immagine, da 0 a 1.
+    private func onScreen(_ point: CGPoint, _ frame: ARFrame) -> CGPoint? {
+        guard viewSize.width > 0, viewSize.height > 0 else { return nil }
+        let point = point.applying(frame.displayTransform(for: .portrait, viewportSize: viewSize))
         return CGPoint(x: point.x * viewSize.width, y: point.y * viewSize.height)
     }
 
-    private func ringRadius(_ disc: DiscReading, fx: Double) -> Double {
+    private func ringRadius(_ distanceMM: Double, fx: Double) -> Double {
         // Il sensore è orizzontale: larghezza e altezza si scambiano in verticale.
-        discRadiusOnScreen(distanceMM: disc.distanceMM, fx: fx,
+        discRadiusOnScreen(distanceMM: distanceMM, fx: fx,
                            imageWidth: resolution.height, imageHeight: resolution.width,
                            viewWidth: viewSize.width, viewHeight: viewSize.height)
     }
@@ -360,19 +389,12 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
             tracker = EdgeTracker(x: target.x * resolution.width, y: target.y * resolution.height,
                                   radius: 225 / startDisc.distanceMM * fx, fx: fx)
         }
-        guard let fix = withLuma(frame, { tracker?.add($0, fx: fx) }).flatMap({ $0 }), let radius = tracker?.radius(fx: fx) else { return }
+        guard let fix = withLuma(frame, { tracker?.add($0, fx: fx) }).flatMap({ $0 }) else { return }
         // Il telefono sta sul treppiede: basta l'inclinazione del primo fotogramma.
-        if plane == nil && fix.found && heights.isEmpty {
-            plane = VerticalPlane(up: up, distanceMM: startDisc.distanceMM, x: fix.x, y: fix.y, optics: optics)
-        }
-        // Se l'inclinazione non è nota, considera il telefono dritto.
-        let height = plane?.height(x: fix.x, y: fix.y, optics: optics)
-            ?? -(fix.x - optics.cx) * startDisc.distanceMM / fx
-        heights.add(time: frame.timestamp, heightMM: fix.found ? height : nil)
-        if fix.found { visibleFrames += 1 }
+        if motion == nil { motion = MotionTrack(up: up) }
+        motion?.add(time: frame.timestamp, fix: fix, optics: optics)
         let here = grid.flatMap { measure(frame, $0, at: CGPoint(x: fix.x / resolution.width, y: fix.y / resolution.height)) }
-        trackRows.append(String(format: "%.6f,%.3f,%.3f,%.3f,%.2f,%.2f,", frame.timestamp, fix.x, fix.y, fix.arc, height, radius)
-            + (here.map { String(format: "%.1f", $0.distanceMM) } ?? ""))
+        trackRows.append((fix, here?.distanceMM))
     }
 
     /// Direzione dell'alto nelle coordinate della fotocamera.
@@ -425,10 +447,18 @@ private extension CaptureController {
         move(from: 400, to: 400, seconds: 1)
         summary = SetSummary(folder: "Serie_2000-01-01_00-00-00", written: 1000, missedByCamera: 0, skippedByWriter: 0,
                              effectiveFPS: 60, longestGapMS: 16.7, nominalFPS: 60, resolution: "1920 × 1440",
-                             disc: disc, scale: 1.5, radiusRatio: screen == "risultati" ? 1 : 0.9, reps: track.reps(.bench), visible: 1)
+                             disc: disc, scale: 1.5, radiusRatio: screen == "risultati" ? 1 : 0.9, distances: 1980...2150, reps: track.reps(.bench), visible: 1)
     }
 }
 #endif
+
+private func trackRow(_ row: (fix: DiscFix, lidarMM: Double?), _ point: MotionTrack.Point) -> String {
+    String(format: "%.6f,%.3f,%.3f,%.3f,", point.time, row.fix.x, row.fix.y, row.fix.arc)
+        + (point.heightMM.map { String(format: "%.2f", $0) } ?? "")
+        + String(format: ",%.2f,", row.fix.radius)
+        + (row.lidarMM.map { String(format: "%.1f", $0) } ?? "")
+        + String(format: ",%.1f", point.distanceMM)
+}
 
 private extension DepthGrid {
     init?(_ depth: ARDepthData) {

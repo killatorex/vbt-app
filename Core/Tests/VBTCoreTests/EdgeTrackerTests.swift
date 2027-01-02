@@ -45,6 +45,31 @@ final class EdgeTrackerTests: XCTestCase {
         XCTAssertEqual(fix.x, 200, accuracy: 0.6)
     }
 
+    /// Il bilanciere si avvicina o si allontana dal telefono mentre si sposta di lato.
+    func testRadiusFollowsDiscMovingInDepth() {
+        for target in [45.0, 80] {
+            var tracker = EdgeTracker(x: 200, y: 150, radius: 60, fx: 1000)
+            for k in 0..<150 {
+                let step = min(max(Double(k - 30) / 90, 0), 1), radius = 60 + (target - 60) * step
+                let fix = add(image(x: 200, y: 150 + 30 * step, radius: radius), to: &tracker)
+                XCTAssertEqual(fix.x, 200, accuracy: 1, "fotogramma \(k)")
+                if k > 25 { XCTAssertEqual(fix.radius, radius, accuracy: 1, "fotogramma \(k)") }
+            }
+            XCTAssertEqual(tracker.referencePerFx * 1000, 60, accuracy: 0.6)
+        }
+    }
+
+    /// Una persona copre il disco durante il passo indietro: quando ricompare è più piccolo.
+    func testFindsDiscAgainAtOtherDistance() {
+        var tracker = EdgeTracker(x: 200, y: 150, radius: 60, fx: 1000)
+        for _ in 0..<30 { _ = add(image(x: 200, y: 150, radius: 60), to: &tracker) }
+        for _ in 0..<30 { _ = add(image(x: 0, y: 0, radius: 60, hidden: true), to: &tracker) }
+        var fix = DiscFix(x: 0, y: 0, arc: 0)
+        for _ in 0..<12 { fix = add(image(x: 205, y: 160, radius: 54), to: &tracker) }
+        XCTAssertEqual(fix.x, 205, accuracy: 0.8)
+        XCTAssertEqual(fix.radius, 54, accuracy: 0.8)
+    }
+
     func testReportsHiddenDiscAndFindsItAgain() {
         var tracker = EdgeTracker(x: 200, y: 150, radius: 60, fx: 1000)
         for _ in 0..<25 { _ = add(image(x: 200, y: 150, radius: 60), to: &tracker) }
@@ -101,6 +126,27 @@ final class EdgeTrackerTests: XCTestCase {
             XCTAssertEqual(tracker.radius(fx: 1000), radius, accuracy: 0.7, "errore \(error)")
             XCTAssertEqual(fix.x, 260, accuracy: 0.6, "errore \(error)")
         }
+    }
+
+    /// Da vicino, con il telefono un po' inclinato, il disco è grande e leggermente ovale: il bordo va riconosciuto lo stesso.
+    func testLargeSlightlyOvalDiscShowsMostOfItsEdge() {
+        let side = 560
+        var pixels = [UInt8](repeating: 120, count: side * side)
+        for row in 0..<side {
+            for column in 0..<side {
+                let distance = hypot((Double(column) - 280) / 0.975, Double(row) - 280)
+                pixels[row * side + column] = UInt8(120 - 90 * min(max(200.5 - distance, 0), 1))
+            }
+        }
+        var tracker = EdgeTracker(x: 285, y: 275, radius: 204, fx: 1000)
+        var fix = DiscFix(x: 0, y: 0, arc: 0)
+        for _ in 0..<40 {
+            fix = pixels.withUnsafeBufferPointer {
+                tracker.add(Luma(base: $0.baseAddress!, width: side, height: side, bytesPerRow: side), fx: 1000)
+            }
+        }
+        XCTAssertGreaterThan(fix.arc, 0.9)
+        XCTAssertEqual(fix.y, 280, accuracy: 0.5)
     }
 
     /// Un braccio o una persona copre il disco all'inizio: il cerchio trovato per caso non deve restare agganciato.

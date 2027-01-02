@@ -70,7 +70,7 @@ final class SetRecorder {
 
     /// Traccia del disco, per verificare i calcoli sugli stessi fotogrammi.
     func writeTrack(_ rows: [String]) {
-        let text = (["timestamp_s,x_px,y_px,arc,height_mm,radius_px,disc_mm"] + rows).joined(separator: "\n") + "\n"
+        let text = (["timestamp_s,x_px,y_px,arc,height_mm,radius_px,disc_mm,distance_mm"] + rows).joined(separator: "\n") + "\n"
         try? Data(text.utf8).write(to: folder.appendingPathComponent("traccia.csv"))
     }
 

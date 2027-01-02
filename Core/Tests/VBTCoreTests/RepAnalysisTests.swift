@@ -26,6 +26,23 @@ final class RepAnalysisTests: XCTestCase {
         XCTAssertTrue(reps.allSatisfy(\.reliable))
     }
 
+    /// Un rallentamento a metà salita non deve accorciare la ripetizione.
+    func testDeadliftWithStallMidway() {
+        for stall in [0.0, -0.1] {
+            let reps = track([(2, 0), (0.6, 0.5), (0.3, stall), (0.6, 0.5), (0.5, 0), (0.6, -1), (1, 0)]).reps(.deadlift)
+            XCTAssertEqual(reps.count, 1)
+            XCTAssertEqual(reps[0].romMetres, 0.6 + 0.3 * stall, accuracy: 0.015)
+            XCTAssertEqual(reps[0].mcv, reps[0].romMetres / 1.5, accuracy: 0.03)
+        }
+    }
+
+    /// Il punto d'appoggio può cambiare di qualche centimetro tra una ripetizione e l'altra.
+    func testDeadliftWithMovingFloor() {
+        let reps = track([(2, 0), (1, 0.5), (0.5, 0), (0.45, -1), (1, 0), (1, 0.5), (0.5, 0), (0.45, -1), (1, 0), (1, 0.5), (1, 0)]).reps(.deadlift)
+        XCTAssertEqual(reps.count, 3)
+        for rep in reps { XCTAssertEqual(rep.romMetres, 0.5, accuracy: 0.01) }
+    }
+
     func testBenchExcludesPauseOnChest() {
         let reps = track([(2, 0), (1, -0.3), (1, 0), (1, 0.3), (1, 0), (1, -0.3), (0.2, 0), (1.5, 0.2), (1, 0)]).reps(.bench)
         XCTAssertEqual(reps.count, 2)

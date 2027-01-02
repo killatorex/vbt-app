@@ -97,6 +97,9 @@ struct SummaryView: View {
             row("Distanza del disco", summary.disc.map { "\(($0.distanceMM / 1000).text(3)) m" } ?? "nessuna misura")
             row("Scala", summary.scale.map { "\($0.text(3)) mm/px" } ?? "nessuna misura")
             row("Diametro misurato", summary.radiusRatio.map { "\((450 * $0).text(0)) mm su 450" } ?? "nessuna misura")
+            if let range = summary.distances {
+                row("Distanza nella serie", "\((range.lowerBound / 1000).text(2))–\((range.upperBound / 1000).text(2)) m")
+            }
         } header: {
             header("LiDAR")
         }
@@ -191,7 +194,7 @@ private struct RepRow: View {
                 Text("più veloce").font(.footnote).foregroundStyle(Theme.mutedText)
             }
         } else {
-            WarningText("Non valida: disco coperto").font(.subheadline)
+            WarningText("Non valida: disco non visibile").font(.subheadline)
         }
     }
 
