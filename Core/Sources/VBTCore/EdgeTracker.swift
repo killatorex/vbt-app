@@ -55,6 +55,8 @@ public struct EdgeTracker {
     /// Arco minimo per agganciare il disco. Soglia stimata: a bilanciere fermo l'arco reale è tra 0,65 e 0,85.
     private static let firstArc = 0.5
     private static let safeArc = 0.6
+    /// Arco minimo per riprendere un disco perso. Soglia stimata: i falsi agganci del 2/1 avevano arco tra 0,25 e 0,31.
+    private static let reacquireArc = 0.4
     /// Nel primo secondo la ricerca si ripete: se all'inizio il disco era coperto, il cerchio agganciato può essere sbagliato.
     private static let searchFrames = 60
     private static let searchInterval = 6
@@ -172,8 +174,20 @@ public struct EdgeTracker {
             }
             if let best = others.max(by: { $0.arc < $1.arc }), best.arc >= Self.firstArc, best.arc > (fixed?.arc ?? 0) + 0.1,
                abs(best.radius / radius - 1) <= 0.16, Self.radiusRange.contains(best.radius / fx / referencePerFx) { return best }
+            // Con poco bordo può essere un cerchio qualsiasi: il 2/1 restava agganciato a un punto fisso mentre il disco saliva.
+            // Se rientra da fuori inquadratura il bordo visibile è poco per forza: conta la parte dentro l'immagine.
+            if let found = fixed, found.arc < Self.reacquireArc * share(ofCircleAt: found, in: image) { return nil }
         }
         return fixed
+    }
+
+    /// Parte dell'arco cercato che cade dentro l'immagine, da 0 a 1.
+    private func share(ofCircleAt fit: Fit, in image: Luma) -> Double {
+        let inside = cosines.indices.filter { a in
+            let u = fit.x + fit.radius * cosines[a], v = fit.y + fit.radius * sines[a]
+            return u >= 0 && v >= 0 && u < Double(image.width) && v < Double(image.height)
+        }
+        return Double(inside.count) / Double(cosines.count)
     }
 
     /// Cerca il disco attorno al punto toccato, con raggi diversi: il tocco e la distanza LiDAR possono essere imprecisi.

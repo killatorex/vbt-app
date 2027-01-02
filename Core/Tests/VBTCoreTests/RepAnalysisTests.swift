@@ -66,6 +66,14 @@ final class RepAnalysisTests: XCTestCase {
         XCTAssertEqual(track(parts, hidden: 2.4...2.7).reps(.deadlift).map(\.reliable), [false, true])
     }
 
+    /// Il 2/1 il disco è sparito a metà salita ed è ricomparso in discesa: la ripetizione sembrava corta ma valida.
+    func testMarksRepCutByHiddenTop() {
+        let parts = [(2.0, 0.0), (1, 0.5), (0.5, 0), (0.5, -1), (1, 0), (1, 0.5), (1, 0)]
+        XCTAssertEqual(track(parts, hidden: 2.7...3.7).reps(.deadlift).map(\.reliable), [false, true])
+        // Disco coperto a terra, lontano dalla salita: la ripetizione resta valida.
+        XCTAssertEqual(track(parts, hidden: 0.8...1.3).reps(.deadlift).map(\.reliable), [true, true])
+    }
+
     func testNoReps() {
         XCTAssertTrue(track([(5, 0)]).reps(.bench).isEmpty)
         XCTAssertTrue(track([(5, 0)]).reps(.deadlift).isEmpty)

@@ -12,23 +12,23 @@ Fase 2 di 3: l'app calcola MCV, ROM e perdita di velocità per panca, stacco e s
 |---|---|
 | Distanza dal LiDAR | Verificata in parte. Su parete: 2,041 m a 2,00 m (+2,05%, fuori da ±1%); 2,998 m a 3,00 m (−0,07%). Una lettura per distanza, causa ignota |
 | Registrazione | Riuscita su iPhone. Con `build-9`: 3952 fotogrammi in palestra il 30/12, 0 persi. La ricerca automatica gira solo fuori dalla registrazione |
-| Compilazione su GitHub | `build-20` pubblicata e verificata il 2/1: bilanciere che si sposta, nuova icona. Da installare, mai provata su iPhone. Installata: `build-19` |
-| Disco trovato senza tocco | **Non ha funzionato in palestra** (2/1, `build-19`, stacco). Guasto non riprodotto: sulla schermata dell'utente il codice trova il disco, con LiDAR simulato. Serve `lidar.csv` vero. Corretto: la ricerca restava spenta dopo un tocco |
-| Test dei calcoli | 68 su 68 superati (2/1) |
+| Compilazione su GitHub | `build-21` del 2/1: come `build-20`, più le ripetizioni tagliate segnate non valide. Da installare, mai provata su iPhone. Installata: `build-19` |
+| Disco trovato senza tocco | Il 2/1 l'utente ha dovuto toccare. Con la sua immagine e il suo LiDAR il codice trova il disco: il difetto certo era la ricerca spenta dopo un tocco, corretto in `build-20`. Da riprovare |
+| Test dei calcoli | 69 su 69 superati (2/1) |
 | Installazione sull'iPhone | `build-9` installata con iloader da PC Windows il 29/12 sera. Firma valida 7 giorni, fino a circa il 5/1/2027 |
-| Calcolo delle velocità | Panca corretta il 30/12. Stacco il 2/1 con `build-19`: conteggio giusto (4 su 4), alcune ROM sbagliate. Corretto il 2/1: distanza variabile durante la serie, bordo riconosciuto anche da vicino, ripetizione non spezzata da un rallentamento. Provato su due video reali con spostamenti simulati di 20–30 cm: stacco entro il 4%, prima le ripetizioni si perdevano. Panca a 3 m con spostamento: fino all'8%. Mai provato su iPhone; squat senza video reali |
-| Scala su disco vero | Problema aperto. Il disco è da 450 mm: confermato di nuovo dall'utente il 30/12, non richiederlo. Il bordo è più piccolo dell'atteso del 2,9% a 2,652 m e del 3,3% a 1,573 m: il LiDAR sembra leggere corto. Causa probabile in parte: la mappa LiDAR è sfumata e il manicotto avvicina la lettura anche sulla faccia (−1,5% con la zona attuale, −0,5% leggendo vicino all'orlo; una sola scena). Confermare con i `lidar.csv` del 2/1 prima di cambiare la lettura |
+| Calcolo delle velocità | Panca corretta il 30/12. Stacco il 2/1 con `build-19`: ROM tagliate perché, con il telefono inclinato di 10°, salendo il disco si avvicina e il raggio fisso lo perdeva. Riprodotto e corretto: ora distanza e raggio seguono il disco. Con spostamenti simulati di 20–30 cm: stacco entro il 4%, panca a 3 m entro l'8%. Squat senza video reali |
+| Scala su disco vero | Problema aperto. Il disco è da 450 mm: confermato di nuovo dall'utente il 30/12, non richiederlo. Il bordo è più piccolo dell'atteso del 2,9% a 2,652 m e del 3,3% a 1,573 m: il LiDAR sembra leggere corto. Leggere vicino all'orlo non aiuta (provato sui LiDAR del 2/1: peggiora). Il manicotto è già escluso. Scarti finora tra 31 e 77 mm, causa ignota. La perdita di velocità in % non ne risente |
 | Grafica | Rifatta l'1/1 e approvata dall'utente. In `build-19`, che contiene anche tutto `build-15`. Controllata nel simulatore, mai su iPhone. Il cerchio sul disco ora è arancione: verificare che si veda bene. Misure e calcoli invariati. Nuova icona (bilanciere) in `build-20` |
 
 ## Prossimo passo
-Provare `build-20` in palestra: stacco, e squat con il passo indietro dal rack. Poi analizzare i CSV, compresi quelli del 2/1 (`vbt-riferimento/palestra_0201`): servono per il disco automatico e per la scala. L'utente ha già le istruzioni. Quando arrivano i file, segui la sezione 7 dell'handover completo.
+Provare `build-21` in palestra: stacco, e squat con il passo indietro dal rack. CSV del 2/1 già analizzati (`vbt-riferimento/palestra_0201`). L'utente ha già le istruzioni. Quando arrivano i file, segui la sezione 7 dell'handover completo.
 
 **Handover completo:** `vbt-riferimento/verifiche_3012/HANDOVER_2026-12-30.md` (privato: collegalo con `add_repo`). Contiene risultati, revisioni, limiti e script.
 Codice: `DiscFinder.swift` (ricerca senza tocco), `EdgeTracker.swift` (bordo del disco) e `RepAnalysis.swift` (ripetizioni). Sui due video di riferimento coincide con la prova in Python entro 0,007 m/s (`vbt-riferimento/prova_bordo` e `confronto_app`). Dal 30/12: distanza = mediana di 1 s sulla corona 40–85% del raggio (manicotto escluso); raggio cercato entro ±10% e ricontrollato nel primo secondo; altezza corretta per l'inclinazione. Se il disco è perso la ricerca del bordo si allarga; oltre 0,1 s la ripetizione è non valida.
-Da installare con iloader, sopra la versione attuale (eliminando l'app si perdono le registrazioni): https://github.com/killatorex/vbt-app/releases/download/build-20/VBT.ipa
+Da installare con iloader, sopra la versione attuale (eliminando l'app si perdono le registrazioni): https://github.com/killatorex/vbt-app/releases/download/build-21/VBT.ipa
 
 ## In attesa dell'utente
-- Installare `build-20`, poi una serie di stacco e una di squat.
+- Installare `build-21`, poi una serie di stacco e una di squat.
 - Per ogni serie: schermata dei risultati, `fotogrammi.csv`, `traccia.csv`, `lidar.csv` e se il cerchio è comparso da solo sul disco giusto.
 
 ## Processi rimasti aperti

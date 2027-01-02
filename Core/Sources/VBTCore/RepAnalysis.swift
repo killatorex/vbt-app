@@ -12,7 +12,7 @@ public struct Rep: Equatable {
     public let romMetres: Double
     /// Velocità media concentrica.
     public let mcv: Double
-    /// Falso se il disco non era visibile per più di 0,1 s in totale durante la ripetizione.
+    /// Falso se il disco non era visibile per più di 0,1 s in totale, da 0,25 s prima a 0,25 s dopo la ripetizione.
     public let reliable: Bool
 }
 
@@ -51,7 +51,8 @@ public struct HeightTrack {
             let rom = (h[s.end] - h[s.bottom]) / 1000
             guard duration > 0.1, rom > 0 else { return nil }
             let from = first + Double(min(s.bottom, s.start)) / rate, to = first + Double(s.end) / rate
-            let gap = Double(missing.filter { $0 >= from && $0 <= to }.count) / rate
+            // Se il disco sparisce a metà salita la ripetizione finisce lì e sembra corta: conta anche appena prima e appena dopo.
+            let gap = Double(missing.filter { $0 >= from - margin && $0 <= to + margin }.count) / rate
             return Rep(start: Double(s.start) / rate, end: Double(s.end) / rate, romMetres: rom,
                        mcv: rom / duration, reliable: gap <= 0.1)
         }
@@ -70,6 +71,8 @@ public struct HeightTrack {
     }
 }
 
+/// Tempo in cui il disco deve vedersi prima e dopo la ripetizione, in secondi. Soglia stimata.
+private let margin = 0.25
 /// Soglia di inizio e fine concentrica, in m/s.
 private let threshold = 0.03
 private typealias Segment = (bottom: Int, start: Int, end: Int)
