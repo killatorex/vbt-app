@@ -12,10 +12,10 @@ struct SummaryView: View {
             List {
                 Group {
                     HistoryProblem(history: history)
-                    ResultsSections(saved: summary.saved)
                     if let saved = history[summary.id] {
-                        EntrySection(saved: saved, history: history)
+                        ResultsSections(saved: saved, history: history)
                     } else {
+                        ResultsSections(saved: summary.saved)
                         Section { Text("Serie non aggiunta allo storico: nessuna ripetizione riconosciuta.").font(.subheadline) }
                     }
                     lidar

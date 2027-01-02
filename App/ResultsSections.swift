@@ -1,13 +1,18 @@
 import SwiftUI
 import VBTCore
 
-/// Risultati di una serie, uguali a fine serie e nello storico: prima la perdita di velocità, poi le ripetizioni.
+/// Risultati di una serie, uguali a fine serie e nello storico: perdita di velocità, carico e RPE, ripetizioni.
+/// Carico e RPE stanno prima delle ripetizioni: tra una serie e l'altra si devono raggiungere senza scorrere.
 struct ResultsSections: View {
     let saved: SavedSet
+    /// Nil se la serie non è nello storico.
+    var history: HistoryStore?
+    var canSwapLift = false
     @ScaledMetric(relativeTo: .largeTitle) private var heroSize = 80.0
 
     var body: some View {
         headline
+        if let history { EntrySection(saved: saved, history: history, canSwapLift: canSwapLift && saved.canSwapLift) }
         if !saved.reps.isEmpty { repetitions }
     }
 

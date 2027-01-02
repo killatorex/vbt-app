@@ -143,15 +143,7 @@ private struct TrendChart: View {
             }
             .chartXScale(domain: first.addingTimeInterval(-side)...last.addingTimeInterval(side))
             .chartYScale(domain: max(0, slowest - margin)...(best + margin))
-            .chartXAxis {
-                AxisMarks(values: [first, last]) { value in
-                    AxisValueLabel {
-                        if let date = value.as(Date.self) {
-                            Text(date.shortText).font(.footnote).foregroundStyle(Theme.mutedText)
-                        }
-                    }
-                }
-            }
+            .chartXAxis(.hidden)
             .chartYAxis {
                 AxisMarks(values: .automatic(desiredCount: 3)) { value in
                     AxisGridLine().foregroundStyle(Theme.raised)
@@ -162,7 +154,16 @@ private struct TrendChart: View {
                     }
                 }
             }
-            .frame(height: 180)
+            .frame(height: 160)
+            // Fuori dal grafico: nell'asse l'ultima data verrebbe tagliata.
+            HStack {
+                Text(first.shortText)
+                Spacer()
+                Text(last.shortText)
+            }
+            .font(.footnote)
+            .foregroundStyle(Theme.mutedText)
+            .accessibilityHidden(true)
             Text("Le differenze piccole possono dipendere dalla misura: la precisione tra una seduta e l'altra non è ancora verificata. Escluse le serie con la scala incerta.\(points.count == 12 ? " Ultimi 12 giorni." : "")")
                 .font(.footnote).foregroundStyle(Theme.mutedText)
         }
@@ -226,8 +227,7 @@ private struct SetDetailView: View {
             if let set = history[id] {
                 Group {
                     HistoryProblem(history: history)
-                    ResultsSections(saved: set)
-                    EntrySection(saved: set, history: history)
+                    ResultsSections(saved: set, history: history, canSwapLift: true)
                     Section {
                         LabeledContent("Registrata", value: "\(set.date.dayText), \(set.date.formatted(.dateTime.hour().minute().locale(italian)))")
                         if let folder = set.folder { LabeledContent("Cartella in File", value: folder) }
@@ -254,67 +254,39 @@ private struct SetDetailView: View {
     }
 }
 
-/// Carico e RPE, salvati mentre si scrive.
+/// Carico e RPE, facoltativi, salvati mentre si scrive.
 struct EntrySection: View {
     let saved: SavedSet
     let history: HistoryStore
+    let canSwapLift: Bool
     @State private var text: String
     @FocusState private var isEditing: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private static let efforts: [Double] = [1, 2, 3, 4] + Array(stride(from: 5, through: 10, by: 0.5))
 
-    init(saved: SavedSet, history: HistoryStore) {
+    init(saved: SavedSet, history: HistoryStore, canSwapLift: Bool) {
         self.saved = saved
         self.history = history
+        self.canSwapLift = canSwapLift
         _text = State(initialValue: saved.loadKG?.loadText ?? "")
     }
 
     var body: some View {
         Section {
-            LabeledContent {
-                HStack(spacing: 4) {
-                    TextField("nessuno", text: $text)
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
-                        .focused($isEditing)
-                        // Qui e non sulla sezione: lì si ripeterebbero per ogni riga.
-                        .onChange(of: text) { _, text in
-                            let load: Double? = if case .value(let value) = parseLoad(text) { value } else { nil }
-                            history.update(saved.id) { $0.loadKG = load }
-                        }
-                        .toolbar {
-                            ToolbarItemGroup(placement: .keyboard) {
-                                Spacer()
-                                Button("Fatto") { isEditing = false }.fontWeight(.semibold)
-                            }
-                        }
-                        .accessibilityLabel("Carico in chilogrammi")
-                    Text("kg").foregroundStyle(Theme.mutedText).accessibilityHidden(true)
-                }
-                .font(.title3.weight(.semibold))
-                .monospacedDigit()
-            } label: {
-                Text("Carico").foregroundStyle(Theme.mutedText)
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 16))
+            layout {
+                load
+                effort
             }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-            .onTapGesture { isEditing = true }
             if parseLoad(text) == .invalid {
                 WarningText("Carico non valido, la serie resta senza carico. Scrivi un numero fino a 999, con al massimo due decimali.").font(.subheadline)
             } else if text.isEmpty, let last = lastLoad(history.sets, before: saved) {
                 Button("Usa \(last.loadText) kg, come l'ultima volta") { text = last.loadText }
                     .foregroundStyle(Theme.accent)
-                    .frame(minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }
-            Picker(selection: Binding(get: { saved.rpe }, set: { value in history.update(saved.id) { $0.rpe = value } })) {
-                Text("nessuno").tag(Double?.none)
-                ForEach(Self.efforts.reversed(), id: \.self) { Text($0.loadText).tag(Double?.some($0)) }
-            } label: {
-                Text("RPE").foregroundStyle(Theme.mutedText)
-            }
-            .tint(Theme.text)
-            .frame(minHeight: 44)
-            if saved.canSwapLift {
+            if canSwapLift {
                 Picker(selection: Binding(get: { saved.lift }, set: { value in history.update(saved.id) { $0.swapLift(to: value) } })) {
                     ForEach([Lift.bench, .squat], id: \.self) { Text($0.name).tag($0) }
                 } label: {
@@ -323,11 +295,61 @@ struct EntrySection: View {
                 .tint(Theme.text)
                 .frame(minHeight: 44)
             }
-        } header: {
-            sectionTitle("Carico e sforzo")
-        } footer: {
-            Text("Facoltativi. Si salvano da soli.").foregroundStyle(Theme.mutedText)
         }
+    }
+
+    private var load: some View {
+        HStack(spacing: 8) {
+            Text("Carico").font(.subheadline).foregroundStyle(Theme.mutedText)
+            TextField("–", text: $text)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .focused($isEditing)
+                // Qui e non sulla sezione: lì si ripeterebbero per ogni riga.
+                .onChange(of: text) { _, text in
+                    let load: Double? = if case .value(let value) = parseLoad(text) { value } else { nil }
+                    history.update(saved.id) { $0.loadKG = load }
+                }
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("Fatto") { isEditing = false }.fontWeight(.semibold)
+                    }
+                }
+                .accessibilityLabel("Carico in chilogrammi, facoltativo")
+            Text("kg").foregroundStyle(Theme.mutedText).accessibilityHidden(true)
+        }
+        .font(.title3.weight(.semibold))
+        .monospacedDigit()
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .contentShape(Rectangle())
+        .onTapGesture { isEditing = true }
+    }
+
+    /// Menu invece di un elenco a parte: un tocco per aprire, uno per scegliere.
+    private var effort: some View {
+        Menu {
+            Picker("RPE", selection: Binding(get: { saved.rpe }, set: { value in history.update(saved.id) { $0.rpe = value } })) {
+                Text("Nessuno").tag(Double?.none)
+                ForEach(Self.efforts.reversed(), id: \.self) { Text($0.loadText).tag(Double?.some($0)) }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Text("RPE").font(.subheadline).foregroundStyle(Theme.mutedText)
+                Spacer(minLength: 0)
+                Text(saved.rpe?.loadText ?? "–").foregroundStyle(saved.rpe == nil ? Theme.mutedText : Theme.text).monospacedDigit()
+                Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(Theme.mutedText).accessibilityHidden(true)
+            }
+            .font(.title3.weight(.semibold))
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        // Nella riga di un elenco, senza uno stile proprio, un tocco sul carico aprirebbe anche il menu.
+        .buttonStyle(.borderless)
+        .accessibilityLabel("RPE, facoltativo")
+        .accessibilityValue(saved.rpe?.loadText ?? "nessuno")
     }
 }
 
