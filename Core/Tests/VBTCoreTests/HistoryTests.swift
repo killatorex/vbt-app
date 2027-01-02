@@ -3,6 +3,7 @@ import XCTest
 
 final class HistoryTests: XCTestCase {
     private var folder = URL(fileURLWithPath: "/")
+    private var utc: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }
     private var file: HistoryFile { HistoryFile(url: folder.appendingPathComponent("Dati/Storico.json")) }
 
     override func setUpWithError() throws {
@@ -14,7 +15,9 @@ final class HistoryTests: XCTestCase {
 
     private func set(lift: Lift = .deadlift, day: Double = 0, load: Double? = nil, _ speeds: [Double], invalid: [Int] = []) -> SavedSet {
         let reps = speeds.enumerated().map { Rep(start: 0, end: 1, romMetres: 0.5, mcv: $1, reliable: !invalid.contains($0)) }
-        return SavedSet(date: Date(timeIntervalSince1970: 1_800_000_000 + day * 86400), lift: lift, reps: reps, loadKG: load)
+        var set = SavedSet(date: Date(timeIntervalSince1970: 1_800_000_000 + day * 86400), lift: lift, reps: reps, loadKG: load)
+        set.radiusRatio = 0.97
+        return set
     }
 
     // MARK: File
@@ -42,19 +45,42 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(try file.load().sets.count, 2)
     }
 
-    func testDamagedFileIsPutAsideAndNotLost() throws {
+    func testDamagedFileIsCopiedAside() throws {
         try file.save([set([0.5])])
         let broken = Data("{\"version\":1,\"sets\":[{".utf8)
         try broken.write(to: file.url)
         let loaded = try file.load()
         XCTAssertTrue(loaded.sets.isEmpty)
-        let aside = try XCTUnwrap(loaded.damaged)
-        XCTAssertEqual(try Data(contentsOf: aside), broken)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: file.url.path))
-        // Un secondo danno non cancella il primo.
+        XCTAssertEqual(try Data(contentsOf: XCTUnwrap(loaded.damaged)), broken)
+    }
+
+    func testOneUnreadableSetDoesNotHideTheOthers() throws {
+        try file.save([set(day: 0, [0.5]), set(lift: .squat, day: 1, [0.4]), set(day: 2, [0.3])])
+        let text = try String(contentsOf: file.url, encoding: .utf8).replacingOccurrences(of: "squat", with: "trazioni")
+        try Data(text.utf8).write(to: file.url)
+        let visible = folder.appendingPathComponent("Documenti")
+        try FileManager.default.createDirectory(at: visible, withIntermediateDirectories: true)
+        let guarded = HistoryFile(url: file.url, asideFolder: visible)
+        let log = HistoryLog(file: guarded)
+        XCTAssertEqual(log.sets.count, 2)
+        XCTAssertTrue(try XCTUnwrap(log.notice).contains("2 serie recuperate"))
+        let copies = try FileManager.default.contentsOfDirectory(at: visible, includingPropertiesForKeys: nil)
+        XCTAssertEqual(copies.count, 1)
+        XCTAssertEqual(try String(contentsOf: copies[0], encoding: .utf8), text)
+        // Al secondo avvio il file è sano: nessuna nuova copia.
+        XCTAssertEqual(HistoryLog(file: guarded).sets.count, 2)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: visible.path).count, 1)
+    }
+
+    /// Senza una copia al sicuro l'originale non va toccato.
+    func testDamagedFileStaysIfCopyFails() throws {
+        try file.save([])
+        let broken = Data("x".utf8)
         try broken.write(to: file.url)
-        XCTAssertNotEqual(try file.load().damaged, aside)
-        XCTAssertTrue(FileManager.default.fileExists(atPath: aside.path))
+        let log = HistoryLog(file: HistoryFile(url: file.url, asideFolder: folder.appendingPathComponent("non-esiste")))
+        log.add(set([0.5]))
+        XCTAssertNotNil(log.problem)
+        XCTAssertEqual(try Data(contentsOf: file.url), broken)
     }
 
     /// Chi reinstalla una build vecchia non deve perdere i dati della nuova.
@@ -71,9 +97,13 @@ final class HistoryTests: XCTestCase {
     func testLogKeepsSetsInOrderAndOnDisk() throws {
         let log = HistoryLog(file: file)
         let old = set(day: 0, [0.5]), new = set(day: 3, [0.4])
-        log.add(new)
         log.add(old)
+        log.add(new)
         XCTAssertEqual(log.sets.map(\.id), [new.id, old.id])
+        let between = set(day: 1, [0.3])
+        log.add(between)
+        XCTAssertEqual(log.sets.map(\.id), [new.id, between.id, old.id])
+        log.remove(between.id)
         XCTAssertNil(log.problem)
         XCTAssertEqual(HistoryLog(file: file).sets, log.sets)
 
@@ -136,6 +166,19 @@ final class HistoryTests: XCTestCase {
         XCTAssertEqual(HistoryLog(file: file).sets.map(\.id), [two.id])
     }
 
+    func testRetryWritesPendingSets() throws {
+        try file.save([])
+        let good = try Data(contentsOf: file.url)
+        try Data("{\"version\":99}".utf8).write(to: file.url)
+        let log = HistoryLog(file: file)
+        log.add(set([0.5]))
+        XCTAssertNotNil(log.problem)
+        try good.write(to: file.url)
+        log.retry()
+        XCTAssertNil(log.problem)
+        XCTAssertEqual(HistoryLog(file: file).sets.count, 1)
+    }
+
     func testDamagedFileIsReported() throws {
         try file.save([])
         try Data("x".utf8).write(to: file.url)
@@ -162,29 +205,65 @@ final class HistoryTests: XCTestCase {
     }
 
     func testTrendComparesOnlySameLiftAndLoad() {
-        let sets = [set(day: 5, load: 100, [0.55]), set(day: 4, load: 100, [0.5], invalid: [0]), set(day: 3, load: 80, [0.7]),
+        var uncertain = set(day: 6, load: 100, [0.9])
+        uncertain.radiusRatio = 0.93
+        let sets = [uncertain, set(day: 5, load: 100, [0.55]), set(day: 4, load: 100, [0.5], invalid: [0]), set(day: 3, load: 80, [0.7]),
                     set(lift: .squat, day: 2, load: 100, [0.6]), set(day: 1, load: 100, [0.5]), set(day: 0, [0.9])]
-        XCTAssertEqual(comparableLoads(sets, lift: .deadlift), [100])
-        XCTAssertEqual(trend(sets, lift: .deadlift, loadKG: 100).map(\.bestMCV), [0.5, 0.55])
-        XCTAssertTrue(comparableLoads(sets, lift: .squat).isEmpty)
-        XCTAssertTrue(comparableLoads(sets, lift: .bench).isEmpty)
+        XCTAssertEqual(comparableLoads(sets, lift: .deadlift, calendar: utc), [100])
+        XCTAssertEqual(trend(sets, lift: .deadlift, loadKG: 100, calendar: utc).map(\.bestMCV), [0.5, 0.55])
+        XCTAssertTrue(comparableLoads(sets, lift: .squat, calendar: utc).isEmpty)
+        XCTAssertTrue(comparableLoads(sets, lift: .bench, calendar: utc).isEmpty)
     }
 
-    func testLoadsStartFromMostRecentAndTrendKeepsLastSets() {
+    /// Una serie non valida non basta per avere un confronto.
+    func testInvalidSetDoesNotMakeLoadComparable() {
+        let sets = [set(day: 3, load: 100, [0.5], invalid: [0]), set(day: 1, load: 100, [0.5])]
+        XCTAssertTrue(comparableLoads(sets, lift: .deadlift, calendar: utc).isEmpty)
+    }
+
+    /// Nella stessa seduta la velocità cala per la fatica: conta solo la serie migliore del giorno.
+    func testTrendKeepsBestSetOfEachDay() {
+        let sets = [set(day: 7.02, load: 100, [0.48]), set(day: 7.01, load: 100, [0.55]), set(day: 7, load: 100, [0.52]), set(day: 0, load: 100, [0.5])]
+        XCTAssertEqual(trend(sets, lift: .deadlift, loadKG: 100, calendar: utc).map(\.bestMCV), [0.5, 0.55])
+        XCTAssertTrue(comparableLoads(Array(sets.prefix(3)), lift: .deadlift, calendar: utc).isEmpty)
+    }
+
+    func testLoadsStartFromMostRecentAndTrendKeepsLastDays() {
         var sets = (0..<15).map { set(day: Double($0), load: 60, [0.1 * Double($0 + 1)]) }
         sets += [set(day: 20, load: 40, [1]), set(day: 21, load: 40, [1])]
         sets.sort { $0.date > $1.date }
-        XCTAssertEqual(comparableLoads(sets, lift: .deadlift), [40, 60])
-        let points = trend(sets, lift: .deadlift, loadKG: 60)
+        XCTAssertEqual(comparableLoads(sets, lift: .deadlift, calendar: utc), [40, 60])
+        let points = trend(sets, lift: .deadlift, loadKG: 60, calendar: utc)
         XCTAssertEqual(points.count, 12)
         XCTAssertEqual(points.last!.bestMCV!, 1.5, accuracy: 1e-9)
     }
 
-    func testLastLoadIsProposedForSameLift() {
-        let sets = [set(day: 3, [0.5]), set(lift: .bench, day: 2, load: 60, [0.4]), set(day: 1, load: 100, [0.5])]
-        XCTAssertEqual(lastLoad(sets, lift: .deadlift, excluding: sets[2].id), nil)
-        XCTAssertEqual(lastLoad(sets, lift: .deadlift, excluding: sets[0].id), 100)
-        XCTAssertNil(lastLoad(sets, lift: .squat, excluding: UUID()))
+    func testScaleIsUncertainWhenEdgeDisagrees() {
+        var one = set([0.5])
+        for (ratio, uncertain) in [(0.96, false), (1.049, false), (0.94, true), (1.06, true), (.nan, true)] as [(Double, Bool)] {
+            one.radiusRatio = ratio
+            XCTAssertEqual(one.isScaleUncertain, uncertain, "\(ratio)")
+        }
+        one.radiusRatio = nil
+        XCTAssertTrue(one.isScaleUncertain)
+    }
+
+    func testLastLoadComesFromEarlierSetOfSameLift() {
+        let sets = [set(day: 20, load: 120, [0.5]), set(day: 3, [0.5]), set(lift: .bench, day: 2, load: 60, [0.4]), set(day: 1, load: 100, [0.5])]
+        XCTAssertEqual(lastLoad(sets, before: sets[1]), 100)
+        XCTAssertEqual(lastLoad(sets, before: sets[0]), 100)
+        XCTAssertNil(lastLoad(sets, before: sets[3]))
+        XCTAssertNil(lastLoad(sets, before: sets[2]))
+    }
+
+    func testOnlyBenchAndSquatCanBeSwapped() {
+        var bench = set(lift: .bench, [0.5]), pull = set(lift: .deadlift, [0.5])
+        bench.swapLift(to: .deadlift)
+        XCTAssertEqual(bench.lift, .bench)
+        bench.swapLift(to: .squat)
+        XCTAssertEqual(bench.lift, .squat)
+        pull.swapLift(to: .squat)
+        XCTAssertEqual(pull.lift, .deadlift)
     }
 
     func testParsesLoad() {

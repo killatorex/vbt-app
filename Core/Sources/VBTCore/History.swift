@@ -4,7 +4,8 @@ import Foundation
 public struct SavedSet: Codable, Equatable, Identifiable {
     public var id = UUID()
     public let date: Date
-    public let lift: Lift
+    /// Modificabile solo tra panca e squat: lo stesso calcolo vale per tutte e due.
+    public private(set) var lift: Lift
     public let reps: [Rep]
     /// Inseriti a mano, facoltativi.
     public var loadKG: Double?
@@ -28,30 +29,43 @@ public struct SavedSet: Codable, Equatable, Identifiable {
     /// Velocità della ripetizione valida più veloce: è quella che rappresenta la serie.
     public var bestMCV: Double? { reps.filter { $0.reliable && $0.mcv.isFinite }.map(\.mcv).max() }
 
+    /// La scala non è verificata, o il bordo del disco non concorda con il LiDAR entro il 5%.
+    public var isScaleUncertain: Bool { radiusRatio.map { !(abs($0 - 1) <= 0.05) } ?? true }
+
+    /// Una serie senza ripetizioni valide o con la scala incerta non va confrontata con le altre.
+    public var isComparable: Bool { bestMCV != nil && !isScaleUncertain }
+
+    /// Panca e squat si scambiano senza ricalcolo. Lo stacco no: le ripetizioni si riconoscono in un altro modo.
+    public var canSwapLift: Bool { lift != .deadlift }
+
+    public mutating func swapLift(to other: Lift) {
+        if canSwapLift && other != .deadlift { lift = other }
+    }
+
     /// Perdita di velocità in percento; nil se una ripetizione non è valida.
     public var loss: Double? { reps.allSatisfy(\.reliable) ? velocityLoss(reps) : nil }
 }
 
-/// Carichi con almeno due serie confrontabili, dal più recente.
+/// Carichi confrontabili in almeno due giorni diversi, dal più recente.
 /// - Parameter sets: dalla serie più recente.
-public func comparableLoads(_ sets: [SavedSet], lift: Lift) -> [Double] {
-    var loads: [Double] = [], counts: [Double: Int] = [:]
-    for set in sets where set.lift == lift && set.bestMCV != nil {
-        guard let load = set.loadKG else { continue }
-        if counts[load] == nil { loads.append(load) }
-        counts[load, default: 0] += 1
-    }
-    return loads.filter { counts[$0]! >= 2 }
+public func comparableLoads(_ sets: [SavedSet], lift: Lift, calendar: Calendar = .current) -> [Double] {
+    var loads: [Double] = []
+    for case let load? in sets.filter({ $0.lift == lift }).map(\.loadKG) where !loads.contains(load) { loads.append(load) }
+    return loads.filter { trend(sets, lift: lift, loadKG: $0, calendar: calendar).count >= 2 }
 }
 
-/// Ultime serie con la stessa alzata e lo stesso carico, dalla meno recente.
-public func trend(_ sets: [SavedSet], lift: Lift, loadKG: Double, limit: Int = 12) -> [SavedSet] {
-    sets.filter { $0.lift == lift && $0.loadKG == loadKG && $0.bestMCV != nil }.prefix(limit).reversed()
+/// La serie più veloce di ogni giorno, con la stessa alzata e lo stesso carico, dal giorno meno recente.
+/// Una serie per giorno: tra la prima e l'ultima della seduta c'è la fatica, non l'andamento.
+public func trend(_ sets: [SavedSet], lift: Lift, loadKG: Double, limit: Int = 12, calendar: Calendar = .current) -> [SavedSet] {
+    let same = sets.filter { $0.lift == lift && $0.loadKG == loadKG && $0.isComparable }
+    let days = Dictionary(grouping: same) { calendar.startOfDay(for: $0.date) }
+    return days.values.compactMap { $0.max { $0.bestMCV! < $1.bestMCV! } }.sorted { $0.date < $1.date }.suffix(limit)
 }
 
-/// Ultimo carico inserito per la stessa alzata, da proporre senza salvarlo.
-public func lastLoad(_ sets: [SavedSet], lift: Lift, excluding id: UUID) -> Double? {
-    sets.first { $0.lift == lift && $0.id != id && $0.loadKG != nil }?.loadKG
+/// Ultimo carico inserito per la stessa alzata prima di questa serie, da proporre senza salvarlo.
+/// - Parameter sets: dalla serie più recente.
+public func lastLoad(_ sets: [SavedSet], before set: SavedSet) -> Double? {
+    sets.first { $0.lift == set.lift && $0.id != set.id && $0.date <= set.date && $0.loadKG != nil }?.loadKG
 }
 
 public enum LoadEntry: Equatable {
@@ -72,34 +86,50 @@ public func parseLoad(_ text: String) -> LoadEntry {
 /// File dello storico. Non sovrascrive mai un file che non sa leggere.
 public struct HistoryFile {
     public struct NewerVersion: LocalizedError {
-        public var errorDescription: String? { "Lo storico viene da una versione più recente dell'app." }
+        public var errorDescription: String? { "Lo storico è stato scritto da una versione più recente dell'app: installala per rivederlo. Le serie già salvate sono ancora lì." }
     }
 
+    /// Alzare la versione a ogni campo nuovo: una build vecchia lo cancellerebbe alla prima scrittura.
+    private static let version = 1
     private struct Version: Decodable { let version: Int }
-    private struct Content: Codable {
-        var version = 1
+    private struct Written: Encodable {
+        let version = HistoryFile.version
         let sets: [SavedSet]
+    }
+    private struct Stored: Decodable { let sets: [Entry] }
+    /// Una serie illeggibile non deve nascondere le altre.
+    private struct Entry: Decodable {
+        let set: SavedSet?
+        init(from decoder: Decoder) throws { set = try? SavedSet(from: decoder) }
     }
 
     public let url: URL
+    /// Dove conservare un file danneggiato: in una cartella che l'utente può aprire.
+    private let asideFolder: URL
 
-    public init(url: URL) { self.url = url }
+    public init(url: URL, asideFolder: URL? = nil) {
+        self.url = url
+        self.asideFolder = asideFolder ?? url.deletingLastPathComponent()
+    }
 
-    /// - Returns: le serie salvate. Se il file è danneggiato, nessuna serie e il file messo da parte.
+    /// - Returns: le serie leggibili. Se qualcuna non lo è, `damaged` è la copia dell'intero file originale.
     public func load() throws -> (sets: [SavedSet], damaged: URL?) {
         guard FileManager.default.fileExists(atPath: url.path) else { return ([], nil) }
         let data = try Data(contentsOf: url)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         decoder.nonConformingFloatDecodingStrategy = .convertFromString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
+        var sets: [SavedSet] = []
         do {
-            guard try decoder.decode(Version.self, from: data).version <= 1 else { throw NewerVersion() }
-            return (try decoder.decode(Content.self, from: data).sets, nil)
-        } catch is DecodingError {
-            let aside = url.deletingLastPathComponent().appendingPathComponent("Storico-danneggiato-\(UUID().uuidString).json")
-            try FileManager.default.moveItem(at: url, to: aside)
-            return ([], aside)
-        }
+            guard try decoder.decode(Version.self, from: data).version <= Self.version else { throw NewerVersion() }
+            let entries = try decoder.decode(Stored.self, from: data).sets
+            sets = entries.compactMap(\.set)
+            if sets.count == entries.count { return (sets, nil) }
+        } catch is DecodingError {}
+        // Solo una copia: l'originale viene riscritto quando la copia è al sicuro.
+        let aside = asideFolder.appendingPathComponent("Storico-danneggiato-\(UUID().uuidString).json")
+        try data.write(to: aside, options: .atomic)
+        return (sets, aside)
     }
 
     public func save(_ sets: [SavedSet]) throws {
@@ -107,7 +137,7 @@ public struct HistoryFile {
         encoder.dateEncodingStrategy = .secondsSince1970
         encoder.nonConformingFloatEncodingStrategy = .convertToString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try encoder.encode(Content(sets: sets)).write(to: url, options: .atomic)
+        try encoder.encode(Written(sets: sets)).write(to: url, options: .atomic)
     }
 }
 
@@ -169,8 +199,12 @@ public final class HistoryLog {
             let (saved, damaged) = try file.load()
             let known = Set(sets.map(\.id))
             sets = (sets + saved.filter { !known.contains($0.id) }).sorted { $0.date > $1.date }
-            if damaged != nil { notice = "Lo storico precedente era illeggibile. È stato conservato a parte e ne è iniziato uno nuovo." }
             isLoaded = true
+            if let damaged {
+                notice = "Lo storico era danneggiato: \(saved.count == 1 ? "1 serie recuperata" : "\(saved.count) serie recuperate"). L'originale è conservato in File, con il nome \(damaged.lastPathComponent)."
+                // Il file va riscritto subito: altrimenti a ogni avvio se ne farebbe un'altra copia.
+                try file.save(sets)
+            }
         } catch {
             problem = error.localizedDescription
             throw error

@@ -74,6 +74,12 @@ final class RepAnalysisTests: XCTestCase {
         XCTAssertEqual(track(parts, hidden: 0.8...1.3).reps(.deadlift).map(\.reliable), [true, true])
     }
 
+    /// Se la registrazione si interrompe a metà salita, l'ultima ripetizione sembra corta: non va presa per buona.
+    func testMarksRepCutByEndOfRecording() {
+        XCTAssertEqual(track([(2, 0), (1, 0.5), (0.5, 0), (0.5, -1), (1, 0), (0.7, 0.5)]).reps(.deadlift).map(\.reliable), [true, false])
+        XCTAssertEqual(track([(2, 0), (1, -0.4), (1, 0.4), (1, 0), (1, -0.4), (0.6, 0.4)]).reps(.squat).map(\.reliable), [true, false])
+    }
+
     func testNoReps() {
         XCTAssertTrue(track([(5, 0)]).reps(.bench).isEmpty)
         XCTAssertTrue(track([(5, 0)]).reps(.deadlift).isEmpty)

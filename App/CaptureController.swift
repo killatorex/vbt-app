@@ -1,4 +1,5 @@
 import ARKit
+import UIKit
 import VBTCore
 
 struct LiveReading {
@@ -105,8 +106,15 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         session.run(configuration)
     }
 
+    /// L'app va in secondo piano: iOS le lascia il tempo di salvare la serie in corso.
     func pause() {
-        stopRecording()
+        var task = UIBackgroundTaskIdentifier.invalid
+        let end = {
+            UIApplication.shared.endBackgroundTask(task)
+            task = .invalid
+        }
+        task = UIApplication.shared.beginBackgroundTask(withName: "Salva la serie", expirationHandler: end)
+        stopRecording(completion: end)
         session.pause()
     }
 
@@ -188,38 +196,13 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         }
     }
 
-    func stopRecording() {
+    /// - Parameter completion: sul thread principale, quando risultati e video sono salvati o se non c'era nulla da salvare.
+    func stopRecording(completion: @escaping () -> Void = {}) {
         queue.async {
-            guard let recorder = self.recorder else { return }
+            guard let recorder = self.recorder else { return DispatchQueue.main.async(execute: completion) }
             self.recorder = nil
             self.distances = DistanceWindow()
-            let clock = self.recordingClock
-            let points = self.tracker.flatMap { tracker in
-                self.startDisc.flatMap { self.motion?.points(distanceMM: $0.distanceMM, radiusPerFx: tracker.referencePerFx) }
-            } ?? []
-            recorder.writeTrack(zip(self.trackRows, points).map { trackRow($0, $1) })
-            var heights = HeightTrack()
-            for point in points { heights.add(time: point.time, heightMM: point.heightMM) }
-            let distances = points.filter { $0.heightMM != nil }.map(\.distanceMM)
-            if let depth = self.startDepth { recorder.writeDepth(depth) }
-            var set = SavedSet(date: Date(), lift: self.lift, reps: heights.reps(self.lift))
-            set.visible = points.isEmpty ? 0 : Double(distances.count) / Double(points.count)
-            set.radiusRatio = self.tracker?.radiusRatio
-            set.folder = recorder.folder.lastPathComponent
-            set.build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
-            let summary = SetSummary(
-                saved: set,
-                written: recorder.written,
-                missedByCamera: clock.missedFrames,
-                skippedByWriter: recorder.skipped,
-                effectiveFPS: clock.frames > 0
-                    ? clock.effectiveFPS * Double(recorder.written) / Double(clock.frames) : 0,
-                longestGapMS: clock.longestGapMS,
-                nominalFPS: self.nominalFPS,
-                resolution: "\(Int(self.resolution.width)) × \(Int(self.resolution.height))",
-                disc: self.startDisc,
-                scale: self.startScale,
-                distances: distances.min().flatMap { low in distances.max().map { low...$0 } })
+            let summary = self.summarize(recorder)
             // Il tocco vale per una serie: per la prossima riparte la ricerca automatica.
             if !self.automatic {
                 self.automatic = true
@@ -232,20 +215,62 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
                 self.isSaving = true
                 self.isAutomatic = true
                 // Prima del video: i risultati restano anche se il video non si salva.
-                if !summary.saved.reps.isEmpty { self.history.add(summary.saved) }
+                self.keep(summary.saved)
             }
             recorder.finish { error in
                 DispatchQueue.main.async {
                     self.isSaving = false
                     if let error {
-                        self.message = "Video non salvato: \(error.localizedDescription)\n\(errorCodes(error))"
-                            + (summary.saved.reps.isEmpty ? "" : "\nI risultati sono nello storico.")
+                        self.message = "Video non salvato: \(error.localizedDescription)\n\(errorCodes(error))" + self.outcome(of: summary.saved)
                     } else {
                         self.summary = summary
                     }
+                    completion()
                 }
             }
         }
+    }
+
+    /// Calcola i risultati e scrive i CSV. Solo da `queue`.
+    private func summarize(_ recorder: SetRecorder) -> SetSummary {
+        let clock = recordingClock
+        let points = tracker.flatMap { tracker in
+            startDisc.flatMap { motion?.points(distanceMM: $0.distanceMM, radiusPerFx: tracker.referencePerFx) }
+        } ?? []
+        recorder.writeTrack(zip(trackRows, points).map { trackRow($0, $1) })
+        if let depth = startDepth { recorder.writeDepth(depth) }
+        var heights = HeightTrack()
+        for point in points { heights.add(time: point.time, heightMM: point.heightMM) }
+        let seen = points.filter { $0.heightMM != nil }.map(\.distanceMM)
+        var saved = SavedSet(date: Date(), lift: lift, reps: heights.reps(lift))
+        saved.visible = points.isEmpty ? 0 : Double(seen.count) / Double(points.count)
+        saved.radiusRatio = tracker?.radiusRatio
+        saved.folder = recorder.folder.lastPathComponent
+        saved.build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        return SetSummary(
+            saved: saved,
+            written: recorder.written,
+            missedByCamera: clock.missedFrames,
+            skippedByWriter: recorder.skipped,
+            effectiveFPS: clock.frames > 0 ? clock.effectiveFPS * Double(recorder.written) / Double(clock.frames) : 0,
+            longestGapMS: clock.longestGapMS,
+            nominalFPS: nominalFPS,
+            resolution: "\(Int(resolution.width)) × \(Int(resolution.height))",
+            disc: startDisc,
+            scale: startScale,
+            distances: seen.min().flatMap { low in seen.max().map { low...$0 } })
+    }
+
+    /// Solo dal thread principale.
+    private func keep(_ saved: SavedSet) {
+        if !saved.reps.isEmpty { history.add(saved) }
+    }
+
+    /// Che fine hanno fatto i risultati, quando il video non si salva. Solo dal thread principale.
+    private func outcome(of saved: SavedSet) -> String {
+        if saved.reps.isEmpty { return "\nNessuna ripetizione riconosciuta." }
+        return history.problem == nil ? "\nI risultati sono nello storico."
+            : "\nAnche lo storico non si salva: apri Storico e premi Riprova prima di chiudere l'app."
     }
 
     private func fail(_ error: Error) {
@@ -253,6 +278,8 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         let clock = recordingClock
         recorder = nil
         distances = DistanceWindow()
+        // Le ripetizioni fatte prima dell'errore valgono comunque.
+        let saved = failed.map { summarize($0).saved }
         failed?.finish { _ in }
         // Dati per risalire alla causa da una schermata.
         let details = [
@@ -264,7 +291,8 @@ final class CaptureController: NSObject, ObservableObject, ARSessionDelegate {
         ].joined(separator: "\n")
         DispatchQueue.main.async {
             self.isRecording = false
-            self.message = "Registrazione interrotta: \(details)"
+            if let saved { self.keep(saved) }
+            self.message = "Registrazione interrotta: \(details)" + (saved.map { self.outcome(of: $0) } ?? "")
         }
     }
 

@@ -12,7 +12,7 @@ public struct Rep: Equatable, Codable {
     public let romMetres: Double
     /// Velocità media concentrica.
     public let mcv: Double
-    /// Falso se il disco non era visibile per più di 0,1 s in totale, da 0,25 s prima a 0,25 s dopo la ripetizione.
+    /// Falso se la registrazione finisce durante la ripetizione, o se il disco non era visibile per più di 0,1 s in totale, da 0,25 s prima a 0,25 s dopo la ripetizione.
     public let reliable: Bool
 
     public init(start: Double, end: Double, romMetres: Double, mcv: Double, reliable: Bool) {
@@ -62,7 +62,7 @@ public struct HeightTrack {
             // Se il disco sparisce a metà salita la ripetizione finisce lì e sembra corta: conta anche appena prima e appena dopo.
             let gap = Double(missing.filter { $0 >= from - margin && $0 <= to + margin }.count) / rate
             return Rep(start: Double(s.start) / rate, end: Double(s.end) / rate, romMetres: rom,
-                       mcv: rom / duration, reliable: gap <= 0.1)
+                       mcv: rom / duration, reliable: gap <= 0.1 && to + margin <= last)
         }
     }
 

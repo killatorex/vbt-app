@@ -55,6 +55,7 @@ struct ContentView: View {
             .padding(.horizontal, 4)
             .frame(width: 72)
             .frame(minHeight: 64)
+            .opacity(controller.isSaving ? 0.5 : 1)
             .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(PressStyle())

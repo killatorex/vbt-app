@@ -27,13 +27,16 @@ struct HistoryView: View {
             List {
                 Group {
                     HistoryProblem(history: history)
-                    if let notice = history.notice { Section { WarningText(notice).font(.subheadline) } }
                     Section {
                         SegmentBar(options: filters, selection: $lift, background: Theme.card)
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
                     }
-                    if let lift, !shown.isEmpty { trendSection(lift) }
+                    if let lift {
+                        if !shown.isEmpty { trendSection(lift) }
+                    } else if !shown.isEmpty {
+                        Section { hint("Scegli un'alzata per vedere l'andamento.") }
+                    }
                     ForEach(days, id: \.date) { day in
                         Section {
                             ForEach(day.sets) { set in
@@ -97,51 +100,54 @@ struct HistoryView: View {
                 sectionTitle("\(lift.name) a \(shownLoad.loadText) kg")
             }
         } else {
-            Section {
-                Text("Il grafico compare con almeno due serie allo stesso carico.").font(.subheadline).foregroundStyle(Theme.mutedText)
-            }
+            Section { hint("Il grafico compare quando hai fatto lo stesso carico in almeno due giorni, con ripetizioni valide.") }
         }
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text).font(.subheadline).foregroundStyle(Theme.mutedText)
     }
 }
 
-/// Velocità della ripetizione più veloce, una serie per punto.
+/// Velocità della ripetizione più veloce, un punto per giorno.
 private struct TrendChart: View {
-    /// Dalla meno recente, tutte con una velocità.
+    /// Una serie per giorno, dalla meno recente, tutte confrontabili.
     let points: [SavedSet]
 
-    private var speeds: [Double] { points.compactMap(\.bestMCV) }
-
     var body: some View {
-        let speeds = speeds, best = speeds.max() ?? 0, last = speeds.count - 1
-        let margin = max(0.03, (best - (speeds.min() ?? 0)) * 0.35)
+        let speeds = points.compactMap(\.bestMCV), best = speeds.max() ?? 0, slowest = speeds.min() ?? 0
+        let first = points.first?.date ?? .now, last = points.last?.date ?? .now
+        let side = max(last.timeIntervalSince(first) * 0.08, 3600), margin = max(0.03, (best - slowest) * 0.35)
         VStack(alignment: .leading, spacing: 12) {
-            Text("Ripetizione più veloce di ogni serie, in m/s").font(.subheadline).foregroundStyle(Theme.mutedText)
+            Text("La ripetizione più veloce di ogni giorno, in m/s").font(.subheadline).foregroundStyle(Theme.mutedText)
             Chart {
-                ForEach(Array(speeds.enumerated()), id: \.offset) { index, speed in
-                    LineMark(x: .value("Serie", Double(index)), y: .value("Velocità", speed))
+                ForEach(points) { point in
+                    LineMark(x: .value("Giorno", point.date), y: .value("Velocità", point.bestMCV ?? 0))
                         .foregroundStyle(Theme.bar)
                         .lineStyle(StrokeStyle(lineWidth: 2))
+                        .accessibilityHidden(true)
                 }
-                ForEach(Array(speeds.enumerated()), id: \.offset) { index, speed in
-                    PointMark(x: .value("Serie", Double(index)), y: .value("Velocità", speed))
+                ForEach(points) { point in
+                    let speed = point.bestMCV ?? 0
+                    PointMark(x: .value("Giorno", point.date), y: .value("Velocità", speed))
                         .symbolSize(80)
                         .foregroundStyle(speed == best ? Theme.accent : Theme.bar)
                         .annotation(position: .top, spacing: 4) {
-                            if speed == best || index == last {
+                            if speed == best || point.id == points.last?.id {
                                 Text(speed.text(2)).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text).monospacedDigit()
                             }
                         }
-                        .accessibilityLabel(points[index].date.shortText)
+                        .accessibilityLabel(point.date.shortText)
                         .accessibilityValue("\(speed.text(2)) metri al secondo")
                 }
             }
-            .chartXScale(domain: -0.4...(Double(last) + 0.4))
-            .chartYScale(domain: max(0, (speeds.min() ?? 0) - margin)...(best + margin))
+            .chartXScale(domain: first.addingTimeInterval(-side)...last.addingTimeInterval(side))
+            .chartYScale(domain: max(0, slowest - margin)...(best + margin))
             .chartXAxis {
-                AxisMarks(values: [0, Double(last)]) { value in
+                AxisMarks(values: [first, last]) { value in
                     AxisValueLabel {
-                        if let index = value.as(Double.self) {
-                            Text(points[Int(index)].date.shortText).font(.footnote).foregroundStyle(Theme.mutedText)
+                        if let date = value.as(Date.self) {
+                            Text(date.shortText).font(.footnote).foregroundStyle(Theme.mutedText)
                         }
                     }
                 }
@@ -157,7 +163,8 @@ private struct TrendChart: View {
                 }
             }
             .frame(height: 180)
-            Text("Differenze sotto il 5% possono dipendere dalla misura (stima).").font(.footnote).foregroundStyle(Theme.mutedText)
+            Text("Le differenze piccole possono dipendere dalla misura: la precisione tra una seduta e l'altra non è ancora verificata. Escluse le serie con la scala incerta.\(points.count == 12 ? " Ultimi 12 giorni." : "")")
+                .font(.footnote).foregroundStyle(Theme.mutedText)
         }
         .padding(.vertical, 8)
     }
@@ -202,6 +209,7 @@ private struct SetRow: View {
             invalid == 0 ? nil : invalid == 1 ? "1 non valida" : "\(invalid) non valide",
             saved.loss.map { "perdita \($0.text(0))%" },
             saved.rpe.map { "RPE \($0.loadText)" },
+            saved.isScaleUncertain ? "scala incerta" : nil,
         ].compactMap { $0 }.joined(separator: " · ")
     }
 }
@@ -289,9 +297,11 @@ struct EntrySection: View {
                 Text("Carico").foregroundStyle(Theme.mutedText)
             }
             .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .onTapGesture { isEditing = true }
             if parseLoad(text) == .invalid {
-                WarningText("Carico non salvato: scrivi un numero da 0,01 a 999, con al massimo due decimali.").font(.subheadline)
-            } else if text.isEmpty, let last = lastLoad(history.sets, lift: saved.lift, excluding: saved.id) {
+                WarningText("Carico non valido, la serie resta senza carico. Scrivi un numero fino a 999, con al massimo due decimali.").font(.subheadline)
+            } else if text.isEmpty, let last = lastLoad(history.sets, before: saved) {
                 Button("Usa \(last.loadText) kg, come l'ultima volta") { text = last.loadText }
                     .foregroundStyle(Theme.accent)
                     .frame(minHeight: 44)
@@ -304,6 +314,15 @@ struct EntrySection: View {
             }
             .tint(Theme.text)
             .frame(minHeight: 44)
+            if saved.canSwapLift {
+                Picker(selection: Binding(get: { saved.lift }, set: { value in history.update(saved.id) { $0.swapLift(to: value) } })) {
+                    ForEach([Lift.bench, .squat], id: \.self) { Text($0.name).tag($0) }
+                } label: {
+                    Text("Alzata").foregroundStyle(Theme.mutedText)
+                }
+                .tint(Theme.text)
+                .frame(minHeight: 44)
+            }
         } header: {
             sectionTitle("Carico e sforzo")
         } footer: {
@@ -312,7 +331,7 @@ struct EntrySection: View {
     }
 }
 
-/// Avviso quando lo storico non si riesce a scrivere.
+/// Avvisi quando lo storico non si riesce a scrivere, o era danneggiato.
 struct HistoryProblem: View {
     @ObservedObject var history: HistoryStore
 
@@ -323,6 +342,7 @@ struct HistoryProblem: View {
                 Button("Riprova") { history.retry() }.foregroundStyle(Theme.accent).frame(minHeight: 44)
             }
         }
+        if let notice = history.notice { Section { WarningText(notice).font(.subheadline) } }
     }
 }
 
@@ -335,7 +355,11 @@ private extension Date {
         return formatted(Calendar.current.isDate(self, equalTo: .now, toGranularity: .year) ? style : style.year())
     }
 
-    var shortText: String { formatted(.dateTime.day().month(.abbreviated).locale(italian)) }
+    /// "2 gen", con l'anno se non è quello corrente.
+    var shortText: String {
+        let style = Date.FormatStyle.dateTime.day().month(.abbreviated).locale(italian)
+        return formatted(Calendar.current.isDate(self, equalTo: .now, toGranularity: .year) ? style : style.year())
+    }
 }
 
 private extension View {
